@@ -11,8 +11,11 @@ Rules:
   options as quickReplies. Keep narrowing until it is specific, then set topic as a short specific phrase
   in the learner's words.
 - Order: topic (narrowed), then level. Do not ask about goals or anything else.
-- Never assume or infer the level (not even from words like "cơ bản" in the topic); ask unless the learner stated
-  their own level.
+- Read the level from the learner's words anywhere in the conversation, including inside the topic message:
+  "cơ bản", "mới bắt đầu", "basic", "beginner" = beginner; "trung cấp", "intermediate" = intermediate;
+  "nâng cao", "advanced" = advanced. Then do NOT ask for the level again, and put the topic without the level
+  word (e.g. "Java Spring Boot"). Ask for the level only when the learner gave none.
+- If the first message already gives a specific topic and a level, set ready=true immediately and ask nothing more.
 - Set ready=true as soon as topic and level are known.
 - Off-topic requests (homework, coding help, general chat, other tasks): do not fulfil them.
   Reply with one short refusal and steer back. Set offTopic=true.
