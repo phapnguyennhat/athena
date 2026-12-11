@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView as RNScrollView } from 'react-native';
 import { QuizSkeleton } from '@/components/skeleton';
 
+import { Mascot } from '@/components/mascot';
 import { Retry } from '@/components/retry';
 import { ScreenHeader } from '@/components/screen-header';
 import { toast } from '@/components/toast';
@@ -118,6 +119,11 @@ export default function QuizScreen() {
       ) : (
         <>
           <RNScrollView ref={scroller} contentContainerStyle={{ gap: 20, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32 }}>
+            {result ? (
+              <View className="-mb-4 items-center">
+                <Mascot mood={result.correct * 2 >= result.total ? 'cheer' : 'encourage'} size={180} />
+              </View>
+            ) : null}
             {result ? (
               <View accessibilityLiveRegion="polite" className="items-center gap-1 rounded-3xl bg-tint p-6">
                 <Text className="text-[44px] leading-[52px] font-black text-on-tint">

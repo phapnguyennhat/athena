@@ -33,6 +33,10 @@ export class AuthService {
     await this.sendCodeSafely(user);
   }
 
+  async checkEmail(email: string): Promise<{ taken: boolean }> {
+    return { taken: (await this.users.findByEmail(email)) !== null };
+  }
+
   async signIn({ email, password }: SignInDto): Promise<TokenPair> {
     const user = await this.users.findWithPassword({ email });
     // verify() runs for unknown users too, so timing doesn't reveal which emails exist.

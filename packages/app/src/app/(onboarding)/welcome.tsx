@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { BrandMark } from '@/components/brand-mark';
+import { Mascot } from '@/components/mascot';
 import { DEMO_SLIDES } from '@/components/onboarding-demo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Link, Pressable, SafeAreaView, ScrollView, Text, View } from '@/tw';
@@ -45,15 +46,21 @@ export default function WelcomeScreen() {
         ))}
       </View>
 
-      <View className="mt-5 mr-5 ml-5 flex-1">
-        <Text
-          accessibilityRole="header"
-          textBreakStrategy="balanced"
-          lineBreakStrategyIOS="standard"
-          className="text-[30px] leading-9 font-black tracking-[-0.5px] text-ink">
-          {slide.title}
-        </Text>
-        <Text className="mt-2 text-[15px] leading-[22px] text-ink-muted">{slide.body}</Text>
+      <View className="mt-5 mr-3 ml-5 flex-1 flex-row">
+        <View className="flex-1">
+          <Text
+            accessibilityRole="header"
+            textBreakStrategy="balanced"
+            lineBreakStrategyIOS="standard"
+            className="text-[30px] leading-9 font-black tracking-[-0.5px] text-ink">
+            {slide.title}
+          </Text>
+          <Text className="mt-2 text-[15px] leading-[22px] text-ink-muted">{slide.body}</Text>
+        </View>
+        {/* The teacher owl points up at the demo card; the canvas has empty headroom, hence the pull up. */}
+        <View className="-mt-8">
+          <Mascot mood="teach" size={128} />
+        </View>
       </View>
 
       <View className="mr-5 mb-2 ml-5 gap-1">

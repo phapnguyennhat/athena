@@ -2,54 +2,35 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { useAuth } from '@/auth';
-import { BrandMark } from '@/components/brand-mark';
 import { DobField } from '@/components/dob-field';
+import { Mascot } from '@/components/mascot';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Field, type InputRef } from '@/components/form-field';
-import { StateMark, type MarkState } from '@/components/state-mark';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { toast } from '@/components/toast';
 import { ApiError } from '@/lib/api';
 import { describeError } from '@/lib/errors';
-import { resendVerification, signIn, signUp, verifyEmail } from '@/lib/auth-api';
+import { checkEmail, resendVerification, signIn, signUp, verifyEmail } from '@/lib/auth-api';
 import {
-  profileSchema,
-  signInSchema,
-  signUpCredentialsSchema,
+  signInFormSchema,
+  signUpSchema,
   verificationSchema,
-  type CredentialsForm,
-  type ProfileForm,
+  type SignUpForm,
   type VerificationForm,
 } from '@/lib/auth-schemas';
 import { Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from '@/tw';
 type Mode = 'sign-in' | 'sign-up';
-type SignUpStep = 'credentials' | 'profile' | 'verify';
-
-const SIGN_UP_STEPS: SignUpStep[] = ['credentials', 'profile', 'verify'];
-const STEP_LABEL: Record<SignUpStep, string> = {
-  credentials: 'Email',
-  profile: 'Hồ sơ',
-  verify: 'Xác minh',
-};
-
 function deviceTimezone() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
   } catch {
     return 'Asia/Ho_Chi_Minh';
   }
-}
-
-function markStates(stepIndex: number, total: number): MarkState[] {
-  return Array.from({ length: total }, (_, i) => {
-    if (i < stepIndex) return 'done';
-    if (i === stepIndex) return 'progress';
-    return 'todo';
-  });
 }
 
 export default function AccountScreen() {
@@ -59,17 +40,14 @@ export default function AccountScreen() {
   const ink = Colors[scheme].text;
 
   const mode: Mode = modeParam === 'sign-in' ? 'sign-in' : 'sign-up';
-  const [step, setStep] = useState<SignUpStep>('credentials');
+  const [step, setStep] = useState<'form' | 'verify'>('form');
   const [busy, setBusy] = useState(false);
   const [resendIn, setResendIn] = useState(0);
 
-  const credentialsForm = useForm<CredentialsForm>({
-    resolver: zodResolver(mode === 'sign-in' ? signInSchema : signUpCredentialsSchema),
-    defaultValues: { email: '', password: '' },
-  });
-  const profileForm = useForm<ProfileForm>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: { fullName: '', dateOfBirth: '' },
+  // One form for both modes; the sign-in schema ignores the sign-up-only fields.
+  const credentialsForm = useForm<SignUpForm>({
+    resolver: zodResolver(mode === 'sign-in' ? signInFormSchema : signUpSchema),
+    defaultValues: { email: '', password: '', fullName: '', dateOfBirth: '' },
   });
   const verificationForm = useForm<VerificationForm>({
     resolver: zodResolver(verificationSchema),
@@ -77,7 +55,53 @@ export default function AccountScreen() {
   });
   const email = useWatch({ control: credentialsForm.control, name: 'email' }) ?? '';
   const passwordRef = useRef<InputRef>(null);
+  const nameRef = useRef<InputRef>(null);
   const codeRefs = useRef<(InputRef | null)[]>([]);
+
+  // Sign-up only: look the address up once it is a valid email and typing has paused.
+  const [checked, setChecked] = useState<{ email: string; taken: boolean } | null>(null);
+  const parsedEmail = signUpSchema.shape.email.safeParse(email);
+  const toCheck = mode === 'sign-up' && step === 'form' && parsedEmail.success ? parsedEmail.data : null;
+  const checkingEmail = !!toCheck && checked?.email !== toCheck;
+  const emailTaken = !!toCheck && checked?.email === toCheck && checked.taken;
+  const blocked = busy || checkingEmail || emailTaken;
+
+  useEffect(() => {
+    if (!toCheck || checked?.email === toCheck) return;
+    const abort = new AbortController();
+    let stale = false;
+    let timeout: ReturnType<typeof setTimeout>;
+    const debounce = setTimeout(async () => {
+      timeout = setTimeout(() => abort.abort(), 5000);
+      let taken = false;
+      try {
+        ({ taken } = await checkEmail(toCheck, abort.signal));
+      } catch {
+        // A failed check must not block sign-up: the server still answers 409 for a taken email.
+      }
+      if (!stale) setChecked({ email: toCheck, taken });
+    }, 500);
+    return () => {
+      stale = true;
+      clearTimeout(debounce);
+      clearTimeout(timeout);
+      abort.abort();
+    };
+  }, [toCheck, checked]);
+
+  // Only the four-field sign-up gives the owl's room to the keyboard.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setTyping(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTyping(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const [onPassword, setOnPassword] = useState(false);
+  const [peeked, setPeeked] = useState(false);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -86,43 +110,35 @@ export default function AccountScreen() {
   }, [resendIn]);
 
   const showingVerify = step === 'verify';
-  const showingMarks = mode === 'sign-up' || showingVerify;
-  const stepIndex = showingVerify ? 2 : mode === 'sign-up' ? SIGN_UP_STEPS.indexOf(step) : 0;
-  const marks = showingMarks ? markStates(stepIndex, 3) : [];
+  const { height } = useWindowDimensions();
+  // Shorter screens get a smaller owl, then none: the four fields come first.
+  const owlSize = height >= 800 ? 180 : height >= 700 ? 120 : 0;
 
-  const headline =
-    mode === 'sign-in' && !showingVerify
-      ? 'Đăng nhập'
-      : step === 'credentials'
-        ? 'Email và mật khẩu'
-        : step === 'profile'
-          ? 'Tên và ngày sinh'
-          : 'Nhập mã xác minh';
+  const headline = showingVerify ? 'Nhập mã xác minh' : mode === 'sign-in' ? 'Đăng nhập' : 'Tạo tài khoản';
 
-  const body =
-    mode === 'sign-in' && !showingVerify
+  const body = showingVerify
+    ? `Chúng tôi đã gửi mã 6 số tới ${email || 'email của bạn'}.`
+    : mode === 'sign-in'
       ? 'Tiếp tục lộ trình bạn đã bắt đầu.'
-      : step === 'credentials'
-        ? 'Dùng email của bạn. Mật khẩu tối thiểu 8 ký tự.'
-        : step === 'profile'
-          ? 'Dùng để cá nhân hoá lộ trình. Chỉ bạn thấy thông tin này.'
-          : `Chúng tôi đã gửi mã 6 số tới ${email || 'email của bạn'}.`;
+      : 'Làm quen một chút, rồi mình học cùng nhau.';
 
-  const ctaLabel =
-    busy
-      ? 'Đang xử lý…'
-      : showingVerify
-        ? 'Xác minh'
-        : mode === 'sign-in'
-          ? 'Đăng nhập'
-          : step === 'profile'
-            ? 'Tạo tài khoản'
-            : 'Tiếp tục';
+  const owlCovers = mode === 'sign-in' && !showingVerify;
+  const crowded = typing && mode === 'sign-up' && !showingVerify;
+  const showOwl = owlSize > 0 && !crowded;
+  const owlMood = showingVerify
+    ? 'encourage'
+    : owlCovers && onPassword && typing
+      ? 'cover'
+      : owlCovers && peeked
+        ? 'uncover'
+        : 'idle';
+
+  const ctaLabel = busy ? 'Đang xử lý…' : showingVerify ? 'Xác minh' : mode === 'sign-in' ? 'Đăng nhập' : 'Tạo tài khoản';
 
   function switchMode(next: Mode) {
-    setStep('credentials');
+    setStep('form');
+    setPeeked(false);
     credentialsForm.clearErrors();
-    profileForm.clearErrors();
     verificationForm.reset();
     router.setParams({ mode: next });
   }
@@ -142,10 +158,10 @@ export default function AccountScreen() {
     }
   }
 
-  async function submitSignIn(credentials: CredentialsForm) {
+  async function submitSignIn({ email, password }: SignUpForm) {
     setBusy(true);
     try {
-      const tokens = await signIn(credentials);
+      const tokens = await signIn({ email, password });
       await setSession(tokens);
       router.replace('/');
     } catch (e) {
@@ -162,21 +178,18 @@ export default function AccountScreen() {
     }
   }
 
-  async function submitSignUp(profile: ProfileForm) {
+  async function submitSignUp(values: SignUpForm) {
     setBusy(true);
     try {
-      await signUp({
-        ...credentialsForm.getValues(),
-        fullName: profile.fullName,
-        dateOfBirth: profile.dateOfBirth,
-        timezone: deviceTimezone(),
-      });
+      await signUp({ ...values, timezone: deviceTimezone() });
+      // Verification and resend read the address from the form, so store it trimmed and lowercased.
+      credentialsForm.setValue('email', values.email);
       verificationForm.reset();
       setStep('verify');
       setResendIn(60);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
-        toast.error('Email này đã có tài khoản. Hãy đăng nhập.');
+        toast.error('Email đã có người sử dụng');
       } else {
         toast.error(humanError(e, 'Không tạo được tài khoản. Thử lại.'));
       }
@@ -186,29 +199,14 @@ export default function AccountScreen() {
   }
 
   function onPrimary() {
-    if (busy) return;
+    if (blocked) return;
 
     if (showingVerify) {
       void verificationForm.handleSubmit(submitVerification)();
       return;
     }
 
-    if (mode === 'sign-in') {
-      void credentialsForm.handleSubmit(submitSignIn)();
-      return;
-    }
-
-    if (step === 'credentials') {
-      void credentialsForm.handleSubmit(({ email }) => {
-        credentialsForm.setValue('email', email);
-        setStep('profile');
-      })();
-      return;
-    }
-
-    if (step === 'profile') {
-      void profileForm.handleSubmit(submitSignUp)();
-    }
+    void credentialsForm.handleSubmit(mode === 'sign-in' ? submitSignIn : submitSignUp)();
   }
 
   async function onResend() {
@@ -249,12 +247,8 @@ export default function AccountScreen() {
             accessibilityLabel="Quay lại"
             hitSlop={8}
             onPress={() => {
-              if (mode === 'sign-up' && step === 'profile') {
-                setStep('credentials');
-                return;
-              }
               if (showingVerify && mode === 'sign-in') {
-                setStep('credentials');
+                setStep('form');
                 return;
               }
               if (router.canGoBack()) router.back();
@@ -267,19 +261,8 @@ export default function AccountScreen() {
               tintColor={ink}
             />
           </Pressable>
-          <BrandMark />
+          <ThemeToggle />
         </View>
-
-        {showingMarks ? (
-          <View className="mr-5 mt-5 ml-5 flex-row items-center gap-1.5">
-            {marks.map((state, i) => (
-              <StateMark key={SIGN_UP_STEPS[i]} state={state} />
-            ))}
-            <Text className="ml-1.5 text-xs font-medium text-ink-muted">
-              Bước {stepIndex + 1} / 3 · {STEP_LABEL[SIGN_UP_STEPS[stepIndex]]}
-            </Text>
-          </View>
-        ) : null}
 
         <ScrollView
           className="flex-1"
@@ -287,17 +270,25 @@ export default function AccountScreen() {
           contentContainerClassName="grow px-5 pb-4"
           contentInsetAdjustmentBehavior="automatic"
           keyboardDismissMode="on-drag">
+          {!showOwl ? null : (
+            // Pulled up beside the back button; keyed so each screen plays its mood again.
+            <View className="-mt-8 items-center">
+              <Mascot key={`${mode}-${step}`} mood={owlMood} size={owlSize} />
+            </View>
+          )}
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={1.35}
-            className={`text-3xl leading-9 font-black tracking-[-0.5px] text-ink ${showingMarks ? 'mt-7' : 'mt-8'}`}>
+            className="text-center text-3xl leading-9 font-black tracking-[-0.5px] text-ink">
             {headline}
           </Text>
-          <Text maxFontSizeMultiplier={1.4} className="mt-2 text-base leading-6 text-ink-muted">
-            {body}
-          </Text>
+          {crowded ? null : (
+            <Text maxFontSizeMultiplier={1.4} className="mt-1 text-center text-base leading-6 text-ink-muted">
+              {body}
+            </Text>
+          )}
 
-          <View className="mt-7 gap-3.5">
+          <View className="mt-4 gap-3">
             {showingVerify ? (
               <Controller
                 control={verificationForm.control}
@@ -335,13 +326,13 @@ export default function AccountScreen() {
               />
             ) : null}
 
-            {!showingVerify && (mode === 'sign-in' || step === 'credentials') ? (
+            {!showingVerify ? (
               <>
                 <Field
                   control={credentialsForm.control}
                   name="email"
                   label="Email"
-                  placeholder="ban@email.com"
+                  placeholder="Nhập email của bạn"
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoComplete="email"
@@ -350,38 +341,49 @@ export default function AccountScreen() {
                   onSubmitEditing={() => passwordRef.current?.focus()}
                   editable={!busy}
                 />
+                {checkingEmail || emailTaken ? (
+                  <Text accessibilityLiveRegion="polite" className={`-mt-2 text-sm leading-5 ${emailTaken ? 'text-tint-ink' : 'text-ink-muted'}`}>
+                    {emailTaken ? 'Email đã có người sử dụng' : 'Đang kiểm tra email…'}
+                  </Text>
+                ) : null}
                 <Field
                   control={credentialsForm.control}
                   name="password"
                   label="Mật khẩu"
                   placeholder={mode === 'sign-in' ? 'Nhập mật khẩu' : 'Tối thiểu 8 ký tự'}
                   secureTextEntry
+                  revealable
                   autoCapitalize="none"
                   autoComplete="password"
                   textContentType="password"
-                  returnKeyType="go"
-                  onSubmitEditing={onPrimary}
+                  onFocusChange={(focused) => {
+                    setOnPassword(focused);
+                    if (focused) setPeeked(true);
+                  }}
+                  returnKeyType={mode === 'sign-in' ? 'go' : 'next'}
+                  onSubmitEditing={mode === 'sign-in' ? onPrimary : () => nameRef.current?.focus()}
                   inputRef={passwordRef}
                   editable={!busy}
                 />
               </>
             ) : null}
 
-            {!showingVerify && mode === 'sign-up' && step === 'profile' ? (
+            {!showingVerify && mode === 'sign-up' ? (
               <>
                 <Field
-                  control={profileForm.control}
+                  control={credentialsForm.control}
                   name="fullName"
                   label="Họ và tên"
                   placeholder="Nguyễn Minh Anh"
                   autoCapitalize="words"
                   autoComplete="name"
                   textContentType="name"
-                  returnKeyType="next"
+                  returnKeyType="done"
+                  inputRef={nameRef}
                   editable={!busy}
                 />
                 <Controller
-                  control={profileForm.control}
+                  control={credentialsForm.control}
                   name="dateOfBirth"
                   render={({ field, fieldState }) => (
                     <View className="gap-1.5">
@@ -416,20 +418,22 @@ export default function AccountScreen() {
               </Text>
             </Pressable>
           ) : null}
+
         </ScrollView>
 
         <View className="mr-5 mb-2 ml-5 gap-1">
           <Pressable
             accessibilityRole="button"
-            disabled={busy}
+            accessibilityState={{ disabled: blocked }}
+            disabled={blocked}
             onPress={onPrimary}
             android_ripple={{ color: 'rgba(14, 14, 16, 0.18)' }}
-            className={`min-h-14 flex-row items-center justify-center gap-2 overflow-hidden rounded-[28px] bg-tint ${busy ? 'opacity-70' : 'ios:active:opacity-80'}`}>
+            className={`min-h-14 flex-row items-center justify-center gap-2 overflow-hidden rounded-[28px] bg-tint ${blocked ? 'opacity-50' : 'ios:active:opacity-80'}`}>
             {busy ? <ActivityIndicator color="#0E0E10" /> : null}
             <Text className="text-base font-bold text-on-tint">{ctaLabel}</Text>
           </Pressable>
 
-          {!showingVerify ? (
+          {!showingVerify && !typing ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => switchMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}

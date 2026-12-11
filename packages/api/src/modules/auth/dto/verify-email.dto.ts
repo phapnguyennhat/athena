@@ -19,3 +19,10 @@ export class ResendVerificationDto {
   @MaxLength(254)
   email: string;
 }
+
+export class CheckEmailDto extends ResendVerificationDto {}
+
+export class EmailStatusDto {
+  /** True when an account, verified or not, already uses this email. */
+  taken: boolean;
+}
