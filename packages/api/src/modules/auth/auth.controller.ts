@@ -34,7 +34,7 @@ import { TokenPairDto } from './dto/token-pair.dto.js';
 import { AvatarUploadDto, SetAvatarDto } from './dto/avatar.dto.js';
 import { ChangePasswordDto, DeleteAccountDto } from './dto/change-password.dto.js';
 import { UpdateMeDto } from './dto/update-me.dto.js';
-import { ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto.js';
+import { CheckEmailDto, EmailStatusDto, ResendVerificationDto, VerifyEmailDto } from './dto/verify-email.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { StorageService } from '../../storage/storage.service.js';
 
@@ -65,6 +65,19 @@ export class AuthController {
       ...user,
       avatarUrl: avatarKey ? await this.storage.signedUrl(avatarKey) : null,
     };
+  }
+
+  /**
+   * Whether an email is already registered, so the app can say so before the rest of the sign-up form.
+   * Reveals nothing `sign-up`'s 409 doesn't; `POST` keeps the address out of URLs and access logs.
+   */
+  @Public()
+  @Post('check-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiTooManyRequestsResponse(TOO_MANY_REQUESTS)
+  @ApiBadRequestResponse({ description: 'Invalid body.' })
+  checkEmail(@Body() { email }: CheckEmailDto): Promise<EmailStatusDto> {
+    return this.auth.checkEmail(email);
   }
 
   /** Create an account and email a 6-digit verification code, to send to `POST /auth/verify-email`. */

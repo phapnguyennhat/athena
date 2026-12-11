@@ -125,6 +125,13 @@ describe('Auth (e2e)', () => {
 
   it('rejects a second sign-up with the same email', () => signUp({ email }).expect(409));
 
+  it('says whether an email is already registered', async () => {
+    const check = (address: string) => http.post('/auth/check-email').send({ email: address });
+    await check(` ${email.toUpperCase()} `).expect(200, { taken: true });
+    await check(`free-${email}`).expect(200, { taken: false });
+    await check('not-an-email').expect(400);
+  });
+
   const valid = { email: 'a@example.com', password, dateOfBirth: '2000-01-01', ...profile };
   it.each([
     [{ ...valid, email: 'not-an-email' }],

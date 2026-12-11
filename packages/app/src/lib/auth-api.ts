@@ -3,6 +3,7 @@ import { apiFetch, authFetch } from '@/lib/api';
 // Mirrors AuthController in packages/api/src/modules/auth/auth.controller.ts.
 export const AUTH_ENDPOINTS = {
   signUp: '/auth/sign-up',
+  checkEmail: '/auth/check-email',
   signIn: '/auth/sign-in',
   verifyEmail: '/auth/verify-email',
   resendVerification: '/auth/resend-verification',
@@ -44,6 +45,10 @@ export type AuthUser = {
 
 export function signUp(body: SignUpBody) {
   return apiFetch<void>(AUTH_ENDPOINTS.signUp, { method: 'POST', json: body });
+}
+
+export function checkEmail(email: string, signal?: AbortSignal) {
+  return apiFetch<{ taken: boolean }>(AUTH_ENDPOINTS.checkEmail, { method: 'POST', json: { email }, signal });
 }
 
 export function signIn(body: SignInBody) {

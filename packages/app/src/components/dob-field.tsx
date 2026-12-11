@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { useState, type ComponentType, type Ref } from 'react';
 import { Platform, TextInput as RNTextInput, TurboModuleRegistry } from 'react-native';
 
@@ -108,10 +109,15 @@ export function DobField({ value, onChange, onBlur, inputRef, error, editable = 
         accessibilityHint={error}
         disabled={!editable}
         onPress={() => setOpen(true)}
-        className={`min-h-[52px] justify-center rounded-[14px] border bg-surface px-4 py-3 active:opacity-80 ${error ? 'border-tint-ink' : 'border-line'}`}>
+        className={`min-h-[52px] flex-row items-center justify-between rounded-[14px] border bg-surface px-4 py-3 active:opacity-80 ${error ? 'border-tint-ink' : 'border-line'}`}>
         <Text className={`text-base leading-5 ${value ? 'text-ink' : 'text-ink-muted'}`}>
-          {value ? dobFormatter.format(fromIsoDate(value)) : 'Chọn ngày'}
+          {value ? dobFormatter.format(fromIsoDate(value)) : 'Chọn ngày sinh'}
         </Text>
+        <SymbolView
+          name={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }}
+          size={20}
+          tintColor={typeof placeholderColor === 'string' ? placeholderColor : '#A6A6AE'}
+        />
       </Pressable>
       {open ? (
         <DateTimePicker

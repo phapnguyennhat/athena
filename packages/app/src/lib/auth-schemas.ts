@@ -20,6 +20,11 @@ export const profileSchema = z.object({
       'Ngày sinh phải từ năm 1900 và trong quá khứ.'),
 });
 
+export const signUpSchema = signUpCredentialsSchema.extend(profileSchema.shape);
+
+// Sign-in shares the sign-up form, so it accepts (and ignores) the two profile fields.
+export const signInFormSchema = signInSchema.extend({ fullName: z.string(), dateOfBirth: z.string() });
+
 export const verificationSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Nhập đủ 6 số từ email.'),
 });
@@ -36,6 +41,7 @@ export const deleteAccountSchema = signInSchema.pick({ password: true });
 
 export type CredentialsForm = z.infer<typeof signInSchema>;
 export type ProfileForm = z.infer<typeof profileSchema>;
+export type SignUpForm = z.infer<typeof signUpSchema>;
 export type VerificationForm = z.infer<typeof verificationSchema>;
 export type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>;
