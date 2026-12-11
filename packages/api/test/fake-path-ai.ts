@@ -9,7 +9,14 @@ import {
   type ExtendOutput,
   type PathOutput,
 } from '../src/modules/learning-paths/path-ai.js';
-import type { LessonInput, LessonOutput, QuizInput, QuizOutput } from '../src/modules/lessons/lesson-output.js';
+import type {
+  ExplainInput,
+  ExplainOutput,
+  LessonInput,
+  LessonOutput,
+  QuizInput,
+  QuizOutput,
+} from '../src/modules/lessons/lesson-output.js';
 
 const LEVEL_REPLIES = ['Cơ bản', 'Trung cấp', 'Nâng cao'];
 
@@ -43,6 +50,10 @@ export class FakePathAi extends PathAi {
         },
       ],
     };
+  }
+
+  async explain({ history }: ExplainInput): Promise<ExplainOutput> {
+    return { reply: `Trả lời: ${history.at(-1)!.content}`, offTopic: false };
   }
 
   async categorize(): Promise<Categorized> {

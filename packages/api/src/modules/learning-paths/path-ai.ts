@@ -8,7 +8,14 @@ import type {
   PathOutput,
 } from './ai-output.js';
 import type { Preferences } from './dto/learning-path.dto.js';
-import type { LessonInput, LessonOutput, QuizInput, QuizOutput } from '../lessons/lesson-output.js';
+import type {
+  ExplainInput,
+  ExplainOutput,
+  LessonInput,
+  LessonOutput,
+  QuizInput,
+  QuizOutput,
+} from '../lessons/lesson-output.js';
 
 export type { Categorized, CategorizeInput, ChatOutput, ChatTurnInput, ExtendInput, ExtendOutput, PathOutput };
 
@@ -22,4 +29,6 @@ export abstract class PathAi {
   abstract extend(input: ExtendInput): Promise<ExtendOutput>;
   abstract lesson(input: LessonInput): Promise<LessonOutput>;
   abstract quiz(input: QuizInput): Promise<QuizOutput>;
+  /** A tutor reply to a learner's question on one lesson. */
+  abstract explain(input: ExplainInput): Promise<ExplainOutput>;
 }

@@ -16,8 +16,11 @@ import {
 import type { Preferences } from './dto/learning-path.dto.js';
 import { PathAi } from './path-ai.js';
 import {
+  validateExplainOutput,
   validateLessonOutput,
   validateQuizOutput,
+  type ExplainInput,
+  type ExplainOutput,
   type LessonInput,
   type LessonOutput,
   type QuizInput,
@@ -30,6 +33,8 @@ import {
   EXTEND_SYSTEM,
   CHAT_SCHEMA,
   CHAT_SYSTEM,
+  EXPLAIN_SCHEMA,
+  EXPLAIN_SYSTEM,
   GENERATE_SYSTEM,
   LESSON_SCHEMA,
   LESSON_SYSTEM,
@@ -37,6 +42,7 @@ import {
   QUIZ_SCHEMA,
   QUIZ_SYSTEM,
   toContents,
+  toExplainContents,
 } from './prompts.js';
 
 const TIMEOUT_MS = 30_000;
@@ -132,6 +138,18 @@ export class GeminiPathAi extends PathAi {
         },
         LONG_TIMEOUT_MS,
       ),
+    );
+  }
+
+  async explain(input: ExplainInput): Promise<ExplainOutput> {
+    return validateExplainOutput(
+      await this.call(toExplainContents(input), {
+        systemInstruction: EXPLAIN_SYSTEM,
+        temperature: 0.4,
+        maxOutputTokens: 1200,
+        thinkingConfig: NO_THINKING,
+        responseSchema: EXPLAIN_SCHEMA,
+      }),
     );
   }
 
