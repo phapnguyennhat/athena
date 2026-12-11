@@ -3,8 +3,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { LessonBodySkeleton, LessonSkeleton } from '@/components/skeleton';
 
+import { Mascot } from '@/components/mascot';
 import { Retry } from '@/components/retry';
 import { ScreenHeader } from '@/components/screen-header';
 import { toast } from '@/components/toast';
@@ -138,6 +140,8 @@ export default function LessonScreen() {
     return !l.content && !l.contentJob ? { ...l, contentJob: await generateLesson(id) } : l;
   });
   const [completing, setCompleting] = useState(false);
+  // Set only by completing on this visit: it shows the owl cheering above the buttons.
+  const [celebration, setCelebration] = useState<string | null>(null);
   const muted = useCSSVariable('--color-ink-muted');
 
   const job = lesson && !lesson.content ? lesson.contentJob : null;
@@ -174,7 +178,10 @@ export default function LessonScreen() {
       const r = await completeLesson(id);
       setData((l) => (l ? { ...l, status: 'completed' } : l));
       syncStreakReminder(r.streak);
-      toast.info(`Đã hoàn thành bài · ${r.pathProgress.done}/${r.pathProgress.total} · chuỗi ${r.streak.current} ngày`);
+      const summary = `${r.pathProgress.done}/${r.pathProgress.total} bài · chuỗi ${r.streak.current} ngày`;
+      setCelebration(summary);
+      // The live region below is Android-only; this keeps the spoken confirmation on iOS too.
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`Đã hoàn thành bài. ${summary}`);
     } catch (e) {
       toast.fromError(e);
     } finally {
@@ -219,6 +226,15 @@ export default function LessonScreen() {
           </ScrollView>
           {lesson.content ? (
             <View className="gap-2 border-t border-line px-5 pt-3 pb-2">
+              {celebration ? (
+                <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
+                  <Mascot mood="cheer" size={112} />
+                  <View className="flex-1">
+                    <Text className="text-[17px] font-bold text-ink">Đã hoàn thành bài!</Text>
+                    <Text className="text-[14px] text-ink-muted">{celebration}</Text>
+                  </View>
+                </View>
+              ) : null}
               <View className="flex-row gap-2">
                 <Button kind="secondary" label={lesson.quiz?.lastAttempt ? 'Kiểm tra lại' : 'Làm bài kiểm tra'} onPress={() => router.push(`/lessons/${id}/quiz`)} />
                 {lesson.status === 'completed' ? (

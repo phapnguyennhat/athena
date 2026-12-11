@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Owl mascot preview</title>
+<style>
+  body { margin: 0; font: 14px system-ui; display: flex; flex-wrap: wrap; }
+  .pane { padding: 16px; display: flex; gap: 16px; align-items: flex-end; }
+  .big { width: 256px; height: 256px; }
+  .small { width: 96px; height: 96px; }
+  #msg { width: 100%; padding: 0 16px; color: #C8321F; }
+</style>
+<div class="pane" style="background:#F7F7F5"><div class="big"></div><div class="small"></div></div>
+<div class="pane" style="background:#0E0E10"><div class="big"></div><div class="small"></div></div>
+<p id="msg"></p>
+<script src="https://unpkg.com/lottie-web@5.12.2/build/player/lottie_light.min.js"></script>
+<script>
+  // ?clip=idle plays on loop; add &frame=118 to freeze one frame for a screenshot.
+  const q = new URLSearchParams(location.search);
+  const clip = q.get('clip') || 'idle';
+  const frame = q.get('frame');
+  fetch(clip + '.json')
+    .then((r) => { if (!r.ok) throw new Error(clip + '.json: HTTP ' + r.status); return r.json(); })
+    .then((data) => {
+      for (const container of document.querySelectorAll('.big, .small')) {
+        const player = lottie.loadAnimation({ container, renderer: 'svg', loop: true, autoplay: frame === null,
+          animationData: structuredClone(data) });
+        if (frame !== null) player.goToAndStop(Number(frame), true);
+      }
+    })
+    .catch((e) => { document.getElementById('msg').textContent = e.message; });
+</script>
