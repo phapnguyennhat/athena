@@ -12,27 +12,38 @@ const CLIPS = {
   teach: require('@/assets/mascot/teach.json'),
   cover: require('@/assets/mascot/cover.json'),
   uncover: require('@/assets/mascot/uncover.json'),
+  note: require('@/assets/mascot/note.json'),
+  talk: require('@/assets/mascot/talk.json'),
+  wait: require('@/assets/mascot/wait.json'),
+  oops: require('@/assets/mascot/oops.json'),
 };
 
 export type Mood = keyof typeof CLIPS;
 
-/** The owl: `idle` and `teach` loop, `cover` holds its last frame; other moods play once, then rest on idle. Decorative, so hidden from screen readers. */
-export function Mascot({ mood = 'idle', size }: { mood?: Mood; size: number }) {
+const LOOPS: Mood[] = ['idle', 'teach', 'note', 'wait'];
+
+/** The owl: `LOOPS` moods loop, `cover` holds its last frame; others play once, then rest on idle (`talk` on `wait`). Decorative, so hidden from screen readers. */
+export function Mascot({ mood = 'idle', size, flip }: { mood?: Mood; size: number; flip?: boolean }) {
   const still = useReducedMotion();
   const [finished, setFinished] = useState<Mood>();
   // Forget a finished mood once another takes over, so it can play again.
   if (finished && finished !== mood) setFinished(undefined);
   // With reduced motion the clip stays on its first frame, which for `teach` already shows the ruler.
   // `uncover` starts with the eyes covered, so it goes straight to idle instead.
-  const clip = finished === mood || (still && mood === 'uncover') ? 'idle' : mood;
+  const rest = mood === 'talk' ? 'wait' : 'idle';
+  const clip = finished === mood || (still && mood === 'uncover') ? rest : mood;
   return (
-    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+    <View
+      // Mirrored so `teach` points its ruler at something on the owl's right.
+      style={{ width: size, height: size, transform: [{ scaleX: flip ? -1 : 1 }] }}
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
       <LottieView
-        key={clip}
+        // Remount on pause: flipping `autoPlay` does not stop a running clip.
+        key={`${clip}-${still}`}
         source={CLIPS[clip]}
         autoPlay={!still}
         {...(still && clip === 'cover' ? { progress: 1 } : null)}
-        loop={(clip === 'idle' || clip === 'teach') && !still}
+        loop={LOOPS.includes(clip) && !still}
         onAnimationFinish={(cancelled) => {
           if (!cancelled && mood !== 'cover') setFinished(mood);
         }}

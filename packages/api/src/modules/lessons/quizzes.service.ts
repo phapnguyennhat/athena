@@ -13,6 +13,7 @@ export type QuizView = {
   attempts: number;
   best: { correct: number; total: number } | null;
 };
+export type CheckResult = { answer: number; correct: boolean; explanation: string };
 export type AttemptResult = {
   id: string;
   correct: number;
@@ -61,8 +62,19 @@ export class QuizzesService {
     };
   }
 
-  /** Graded against the stored key, never by a new AI call. Every submission is kept; it counts as a learning day. */
-  async submit(userId: string, quizId: string, answers: number[]): Promise<AttemptResult> {
+  /** Grades one question so the learner gets feedback as they go. Records nothing; only `submit` counts. */
+  async check(userId: string, quizId: string, question: number, answer: number): Promise<CheckResult> {
+    const q = (await this.owned(userId, quizId)).questions[question];
+    if (!q || answer >= q.options.length)
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'INVALID_ANSWERS',
+        message: 'A question of this quiz and one of its options.',
+      });
+    return { answer: q.answer, correct: answer === q.answer, explanation: q.explanation };
+  }
+
+  private async owned(userId: string, quizId: string): Promise<Quiz> {
     const quiz = await this.ds.getRepository(Quiz).findOneBy({ id: quizId });
     if (!quiz) throw quizNotFound();
     // The caller must own a lesson on this quiz's content; a foreign quiz is indistinguishable from a missing one.
@@ -72,6 +84,12 @@ export class QuizzesService {
       [quiz.contentId, userId],
     );
     if (!owned) throw quizNotFound();
+    return quiz;
+  }
+
+  /** Graded against the stored key, never by a new AI call. Every submission is kept; it counts as a learning day. */
+  async submit(userId: string, quizId: string, answers: number[]): Promise<AttemptResult> {
+    const quiz = await this.owned(userId, quizId);
     const qs = quiz.questions;
     if (answers.length !== qs.length || answers.some((a, i) => a >= qs[i].options.length))
       throw new BadRequestException({

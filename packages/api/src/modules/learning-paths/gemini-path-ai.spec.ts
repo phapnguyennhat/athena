@@ -52,7 +52,7 @@ describe('GeminiPathAi', () => {
     expect(arg.config).toMatchObject({
       systemInstruction: CHAT_SYSTEM,
       temperature: 0.4,
-      maxOutputTokens: 400,
+      maxOutputTokens: 800,
       responseMimeType: 'application/json',
       responseSchema: CHAT_SCHEMA,
       thinkingConfig: { thinkingBudget: 0 },

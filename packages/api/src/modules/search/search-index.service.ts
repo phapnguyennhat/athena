@@ -181,15 +181,15 @@ export class SearchIndexService implements OnApplicationBootstrap {
   }
 
   /**
-   * Courses at one level close enough in meaning to reuse instead of generating. Semantic only: keyword hits skip the
+   * Courses (at one level, when given) close enough in meaning to reuse instead of generating. Semantic only: keyword hits skip the
    * distance cut-off, and short Vietnamese syllables ("lập", "trình", "cơ", "bản") match unrelated courses.
    */
-  async similar(params: { q: string; level: string; limit: number }): Promise<{ ids: string[] }> {
+  async similar(params: { q: string; level?: string; limit: number }): Promise<{ ids: string[] }> {
     const res = await this.withCollection(() =>
       this.documents().search({
         q: params.q,
         query_by: 'embedding',
-        filter_by: `level:=\`${params.level.replace(/`/g, '')}\``,
+        ...(params.level && { filter_by: `level:=\`${params.level.replace(/`/g, '')}\`` }),
         vector_query: `embedding:([], distance_threshold: ${MATCH_DISTANCE})`,
         exclude_fields: 'embedding',
         include_fields: 'id',

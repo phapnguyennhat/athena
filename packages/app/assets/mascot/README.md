@@ -18,9 +18,13 @@ One file per mood, in this folder.
 | `cheer.json` (done) | quiz passed, lesson completed | hop, happy eyes, wings up, confetti | up to 2 s, once |
 | `encourage.json` (done) | weak quiz score | head tilt, gentle nod, one-wing wave | up to 2 s, once |
 | `streak.json` (done) | streak extended | proud puff-up, small flame beside the owl | up to 2 s, once |
-| `teach.json` (done) | onboarding | points a wooden ruler up-left, taps it while "talking" | 3 s, loops |
+| `teach.json` (done) | onboarding; quiz and course questions (mirrored) | points a wooden ruler up-left, taps it while "talking" | 3 s, loops |
 | `cover.json` (done) | password field focused on sign-in | both wings come up over the eyes | 0.6 s, once, holds |
 | `uncover.json` (done) | leaving the password field | `cover` backwards | 0.6 s, once |
+| `oops.json` (done) | wrong quiz answer | sways side to side, small shrug | 1.5 s, once |
+| `note.json` (done) | course questions: reply on its way | writes the question on a notepad | 2 s, loops |
+| `talk.json` (done) | not used since the course questions use `teach` | beak opens and closes, wing gestures | 2.5 s, once |
+| `wait.json` (done) | plays after `talk` | tilts its head each way, looks around, blinks | 5 s, loops |
 
 ## How to make a clip
 Edit `build.js`, never the `.json` by hand, then run `node build.js`. Add one `clip(...)` call per mood,
@@ -45,6 +49,7 @@ where the same colour would hide it.
 ## Constraints
 - 512×512, 60 fps, transparent background; keep everything inside the canvas at every frame.
 - Exception: `teach` holds its ruler pose from first to last frame so it can loop. Ruler `#F2C14E`/`#8A5A1E`.
+- Exception: `note` likewise holds its notepad (white, brown ink) and pencil.
 - `cover` ends, and `uncover` starts, with the eyes covered; reduced motion shows `cover`'s last frame.
 - First and last frame are the rest pose (frame 0 of `idle.json`), so clips can swap without a jump.
 - Shape and null layers only: no images, text, expressions, effects, mattes or gradients.

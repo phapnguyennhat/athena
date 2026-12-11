@@ -20,6 +20,8 @@ export class PreferencesDto {
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(200) topic?: string;
   @IsOptional() @IsIn(LEVELS) level?: Level;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(300) goal?: string;
+  /** Anything else the learner said that should shape the path. */
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(500) details?: string;
 }
 
 /** Plain-type view of `PreferencesDto` for entities and services. */

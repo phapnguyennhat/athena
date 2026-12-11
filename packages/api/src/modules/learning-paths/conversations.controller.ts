@@ -83,7 +83,7 @@ export class ConversationsController {
   @ApiServiceUnavailableResponse({ description: 'SEARCH_UNAVAILABLE.' })
   async matches(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string): Promise<CommunityPath[]> {
     const conv = await this.readyConversation(user.id, id);
-    return this.community.matches(user.id, { topic: conv.preferences.topic!, level: conv.preferences.level! });
+    return this.community.matches(user.id, { topic: conv.preferences.topic!, level: conv.preferences.level });
   }
 
   /** Queue path generation. Idempotent: while a job for this conversation is active, that job is returned. */

@@ -17,3 +17,17 @@ export class SubmitAttemptDto {
   @Max(3, { each: true })
   answers: number[];
 }
+
+export class CheckAnswerDto {
+  /** Question index, in question order. */
+  @IsInt()
+  @Min(0)
+  @Max(7)
+  question: number;
+
+  /** Selected option index. */
+  @IsInt()
+  @Min(0)
+  @Max(3)
+  answer: number;
+}
