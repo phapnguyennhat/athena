@@ -182,11 +182,13 @@ describe('GeminiPathAi.explain', () => {
     expect(JSON.stringify(req.contents)).toContain('viết thơ');
   });
 
-  it.each([{ reply: '', offTopic: false }, { reply: 'a'.repeat(1501), offTopic: false }, { reply: 'ok' }])(
-    'rejects an invalid reply %#',
-    async (out) => {
-      const { ai } = setup(async () => ({ text: JSON.stringify(out) }));
-      await expect(ai.explain(explainInput)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' });
-    },
-  );
+  it.each([
+    { reply: '', offTopic: false },
+    { reply: ' \n ', offTopic: false },
+    { reply: 'a'.repeat(1501), offTopic: false },
+    { reply: 'ok' },
+  ])('rejects an invalid reply %#', async (out) => {
+    const { ai } = setup(async () => ({ text: JSON.stringify(out) }));
+    await expect(ai.explain(explainInput)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' });
+  });
 });

@@ -9,6 +9,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
   validateSync,
@@ -161,7 +162,7 @@ export function validateQuizOutput(raw: unknown): QuizOutput {
 }
 
 class ExplainOut {
-  @IsString() @IsNotEmpty() @MaxLength(1500) reply: string;
+  @IsString() @Matches(/\S/) @MaxLength(1500) reply: string;
   @IsBoolean() offTopic: boolean;
 }
 
