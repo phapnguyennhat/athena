@@ -3,17 +3,25 @@ import { router } from 'expo-router';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Appearance, RefreshControl, Switch } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Appearance, Modal, Platform, RefreshControl, Switch } from 'react-native';
 
 import { useAuth } from '@/auth';
 import { Colors } from '@/constants/theme';
+import { DateTimePicker } from '@/components/dob-field';
 import { Retry } from '@/components/retry';
 import { Bone, SkeletonGroup } from '@/components/skeleton';
 import { toast } from '@/components/toast';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLoad } from '@/hooks/use-load';
 import { getDashboard, getMe, uploadAvatar, type Me } from '@/lib/learning-api';
+import {
+  DEFAULT_REMINDER,
+  getReminderSettings,
+  saveReminderSettings,
+  syncStreakReminder,
+  type ReminderSettings,
+} from '@/lib/streak-reminder';
 import { Pressable, SafeAreaView, ScrollView, Text, View, useCSSVariable } from '@/tw';
 
 const initials = (name: string) =>
@@ -115,7 +123,17 @@ function Row({ icon, label, value, accent, onPress }: RowProps) {
     const chevron = <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={14} tintColor={muted as string} />;
     return (
       <Pressable accessibilityRole="button" onPress={onPress} className="active:opacity-70">
-        <Row icon={icon} label={label} accent={accent} value={chevron} />
+        <Row
+          icon={icon}
+          label={label}
+          accent={accent}
+          value={
+            <View className="flex-row items-center gap-2">
+              {value ? <Text className="text-[16px] font-semibold text-ink-muted tabular-nums">{value}</Text> : null}
+              {chevron}
+            </View>
+          }
+        />
       </Pressable>
     );
   }
@@ -133,6 +151,93 @@ function Row({ icon, label, value, accent, onPress }: RowProps) {
         value
       )}
     </View>
+  );
+}
+
+/** One settings row showing the reminder time (or off); tapping it opens a dialog to change both. */
+function ReminderRow({ streak }: { streak: Parameters<typeof syncStreakReminder>[0] }) {
+  const [reminder, setReminder] = useState(DEFAULT_REMINDER);
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    getReminderSettings().then(setReminder);
+  }, []);
+  const time = `${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')}`;
+
+  async function change(next: ReminderSettings) {
+    setReminder(next);
+    try {
+      await saveReminderSettings(next);
+      if (!(await syncStreakReminder(streak))) toast.info('Hãy bật thông báo cho Athena trong cài đặt điện thoại.');
+    } catch (e) {
+      toast.fromError(e);
+    }
+  }
+
+  function close() {
+    setPicking(false);
+    setOpen(false);
+  }
+
+  return (
+    <>
+      <Row
+        icon={{ ios: 'bell.fill', android: 'notifications', web: 'notifications' }}
+        label="Nhắc học mỗi ngày"
+        value={reminder.enabled ? time : 'Tắt'}
+        onPress={() => setOpen(true)}
+      />
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <View className="flex-1 justify-center bg-black/50 px-6">
+          <Pressable accessibilityLabel="Đóng" onPress={close} className="absolute inset-0" />
+          <View accessibilityViewIsModal className="gap-3 rounded-2xl border border-line bg-surface p-5">
+            <Text accessibilityRole="header" className="text-[20px] font-extrabold text-ink">
+              Nhắc học mỗi ngày
+            </Text>
+            <View className="min-h-13 flex-row items-center justify-between">
+              <Text className="text-[16px] text-ink">Bật nhắc nhở</Text>
+              <Switch
+                accessibilityLabel="Bật nhắc nhở"
+                value={reminder.enabled}
+                onValueChange={(enabled) => change({ ...reminder, enabled })}
+                trackColor={{ true: Colors.light.tint }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            {reminder.enabled && DateTimePicker ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Giờ nhắc ${time}`}
+                  onPress={() => setPicking((p) => !p)}
+                  className="min-h-13 flex-row items-center justify-between active:opacity-70">
+                  <Text className="text-[16px] text-ink">Giờ nhắc</Text>
+                  <Text className="text-[16px] font-semibold text-tint-ink tabular-nums">{time}</Text>
+                </Pressable>
+                {picking ? (
+                  <DateTimePicker
+                    value={new Date(2000, 0, 1, reminder.hour, reminder.minute)}
+                    mode="time"
+                    is24Hour
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(event, date) => {
+                      // Android's picker is a dialog that closes itself; the iOS spinner stays until the time is tapped again.
+                      if (Platform.OS === 'android') setPicking(false);
+                      if (event.type !== 'dismissed' && date) {
+                        change({ ...reminder, hour: date.getHours(), minute: date.getMinutes() });
+                      }
+                    }}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            <Pressable accessibilityRole="button" onPress={close} className="min-h-11 items-end justify-center active:opacity-70">
+              <Text className="text-base font-bold text-tint-ink">Lưu</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -251,6 +356,7 @@ export default function ProfileScreen() {
                     />
                   }
                 />,
+                ...(Platform.OS === 'web' ? [] : [<ReminderRow key="reminder" streak={data[1].streak} />]),
               ]}
             </Group>
 

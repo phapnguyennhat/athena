@@ -10,6 +10,7 @@ import { toast } from '@/components/toast';
 import { useLoad } from '@/hooks/use-load';
 import { ApiError } from '@/lib/api';
 import { describeError } from '@/lib/errors';
+import { syncStreakReminder } from '@/lib/streak-reminder';
 import { generateQuiz, getLesson, getQuiz, submitAttempt, type AttemptResult, type Quiz } from '@/lib/learning-api';
 import type { JobView } from '@/lib/learning-paths-api';
 import { watchJob } from '@/lib/socket';
@@ -79,7 +80,9 @@ export default function QuizScreen() {
     if (!quiz) return;
     setSubmitting(true);
     try {
-      setResult(await submitAttempt(quiz.id, answers as number[]));
+      const r = await submitAttempt(quiz.id, answers as number[]);
+      setResult(r);
+      syncStreakReminder(r.streak);
     } catch (e) {
       toast.fromError(e);
     } finally {

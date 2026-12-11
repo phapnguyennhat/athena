@@ -34,7 +34,8 @@ function hasNativeDatePicker() {
 
 type NativePickerProps = {
   value: Date;
-  mode: 'date';
+  mode: 'date' | 'time';
+  is24Hour?: boolean;
   display: 'spinner' | 'default';
   maximumDate?: Date;
   minimumDate?: Date;
@@ -53,7 +54,7 @@ function loadNativePicker(): ComponentType<NativePickerProps> | null {
   }
 }
 
-const DateTimePicker = loadNativePicker();
+export const DateTimePicker = loadNativePicker();
 
 type Props = {
   value: string;
