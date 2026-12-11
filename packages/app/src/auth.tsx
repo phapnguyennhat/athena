@@ -1,4 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
+import { cancelStreakReminder } from '@/lib/streak-reminder';
 import type { Href } from 'expo-router';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
@@ -87,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async ({ expired: wasExpired = false }: { expired?: boolean } = {}) => {
     sessionRef.current = null;
     disconnectSocket();
+    cancelStreakReminder();
     await Promise.all([writeItem(ACCESS_KEY, null), writeItem(REFRESH_KEY, null)]);
     setSessionState(null);
     setExpired(wasExpired);

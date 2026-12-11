@@ -1,5 +1,7 @@
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { RefreshControl } from 'react-native';
+import { syncStreakReminder } from '@/lib/streak-reminder';
 import { HomeSkeleton } from '@/components/skeleton';
 
 import { BrandMark } from '@/components/brand-mark';
@@ -20,6 +22,9 @@ export default function HomeScreen() {
   const { data, error, reload, refreshing, refresh } = useLoad(getDashboard);
   // Quiet: suggestions are extra, so a failure just hides the section instead of toasting.
   // No recommendations (e.g. every course is already copied) → fall back to the community's courses.
+  useEffect(() => {
+    if (data) syncStreakReminder(data.streak);
+  }, [data]);
   const suggestions = useLoad(async () => {
     const picks = await getRecommendations().catch(() => []);
     if (picks.length) return { title: 'Gợi ý cho bạn', courses: picks };

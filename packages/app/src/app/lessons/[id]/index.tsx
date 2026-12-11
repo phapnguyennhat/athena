@@ -11,6 +11,7 @@ import { toast } from '@/components/toast';
 import { YouTubePlayer } from '@/components/youtube-player';
 import { useLoad } from '@/hooks/use-load';
 import { describeError } from '@/lib/errors';
+import { syncStreakReminder } from '@/lib/streak-reminder';
 import { completeLesson, generateLesson, getLesson, type Lesson } from '@/lib/learning-api';
 import { watchJob } from '@/lib/socket';
 import { Pressable, SafeAreaView, ScrollView, Text, View, useCSSVariable } from '@/tw';
@@ -172,6 +173,7 @@ export default function LessonScreen() {
     try {
       const r = await completeLesson(id);
       setData((l) => (l ? { ...l, status: 'completed' } : l));
+      syncStreakReminder(r.streak);
       toast.info(`Đã hoàn thành bài · ${r.pathProgress.done}/${r.pathProgress.total} · chuỗi ${r.streak.current} ngày`);
     } catch (e) {
       toast.fromError(e);
