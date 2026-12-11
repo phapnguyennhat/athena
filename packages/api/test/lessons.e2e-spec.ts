@@ -9,6 +9,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { aiJobsConsumerOptions } from '../src/modules/ai-jobs/ai-jobs.constants.js';
+import { AiError } from '../src/modules/learning-paths/ai-output.js';
 import { PathConversation } from '../src/modules/learning-paths/entities/path-conversation.entity.js';
 import { PathAi } from '../src/modules/learning-paths/path-ai.js';
 import type { LessonInput, LessonOutput } from '../src/modules/lessons/lesson-output.js';
@@ -335,6 +336,84 @@ describe('Lessons, quizzes, progress and streak (e2e)', () => {
         week: [true, true, false, false, false, false, false],
       });
       expect((await streak.view(userId, at('2026-11-20T03:00:00Z'))).current).toBe(0);
+    });
+  });
+
+  describe('lesson tutor', () => {
+    /** A user with the first lesson of an active path already written. */
+    async function ready() {
+      const u = await newUser();
+      const id: string = (await u.activePath()).modules[0].lessons[0].id;
+      await u.get(`/lessons/${id}`).expect(200);
+      await u.settle((await u.post(`/lessons/${id}/generate-content`).expect(202)).body.id);
+      return { u, id, url: `/lessons/${id}/questions` };
+    }
+
+    it('answers questions on a lesson and keeps them per learner', async () => {
+      const { u, url } = await ready();
+      await u.get(url).expect(200, []);
+      await u
+        .post(url, { content: '  Khác HAVING chỗ nào?  ' })
+        .expect(200, { reply: 'Trả lời: Khác HAVING chỗ nào?' });
+      expect((await u.get(url).expect(200)).body).toEqual([
+        { role: 'user', content: 'Khác HAVING chỗ nào?' },
+        { role: 'assistant', content: 'Trả lời: Khác HAVING chỗ nào?' },
+      ]);
+      const other = await newUser();
+      await other.get(url).expect(404);
+      await other.post(url, { content: 'x' }).expect(404);
+    });
+
+    it('rejects bad questions and lessons without content, calling no model', async () => {
+      const { u, url } = await ready();
+      const spy = vi.spyOn(ai, 'explain');
+      await u.post(url, { content: '   ' }).expect(400);
+      await u.post(url, { content: 'a'.repeat(501) }).expect(400);
+      // Only the first lesson is written on start; the second has no content.
+      const second: string = (await u.activePath()).modules[0].lessons[1].id;
+      const res = await u.post(`/lessons/${second}/questions`, { content: 'x' }).expect(409);
+      expect(res.body.code).toBe('LESSON_NOT_READY');
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+
+    it('saves nothing when the model fails', async () => {
+      const { u, url } = await ready();
+      vi.spyOn(ai, 'explain').mockRejectedValueOnce(new AiError('AI_INVALID_OUTPUT', false));
+      expect((await u.post(url, { content: 'x' }).expect(503)).body.code).toBe('AI_UNAVAILABLE');
+      await u.get(url).expect(200, []);
+      await u.post(url, { content: 'x' }).expect(200); // the lock was released
+    });
+
+    it('takes one question at a time', async () => {
+      const { u, url } = await ready();
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const spy = vi.spyOn(ai, 'explain').mockImplementationOnce(async () => {
+        await gate;
+        return { reply: 'ok', offTopic: false };
+      });
+      const first = u.post(url, { content: 'một' }).then((r) => r);
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      expect((await u.post(url, { content: 'hai' }).expect(409)).body.code).toBe('TURN_IN_PROGRESS');
+      release();
+      expect((await first).status).toBe(200);
+      spy.mockRestore();
+    });
+
+    it('answers 404 when the lesson is hidden while the model is thinking', async () => {
+      const { u, url, id } = await ready();
+      vi.spyOn(ai, 'explain').mockImplementationOnce(async () => {
+        await ds.query(
+          `UPDATE learning_paths SET hidden_at = now() WHERE id =
+           (SELECT m.path_id FROM path_modules m JOIN path_lessons l ON l.module_id = m.id WHERE l.id = $1)`,
+          [id],
+        );
+        return { reply: 'ok', offTopic: false };
+      });
+      await u.post(url, { content: 'x' }).expect(404);
+      const [{ n }] = await ds.query('SELECT count(*)::int AS n FROM lesson_messages WHERE lesson_id = $1', [id]);
+      expect(n).toBe(0);
     });
   });
 });

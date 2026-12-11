@@ -24,7 +24,11 @@ import { Throttle, hours } from '@nestjs/throttler';
 import { UserThrottlerGuard } from '../../common/user-throttler.guard.js';
 import type { JobView } from '../ai-jobs/ai-jobs.service.js';
 import { User } from '../users/user.entity.js';
-import { CheckAnswerDto, SubmitAttemptDto } from './dto.js';
+import { AskLessonDto, CheckAnswerDto, SubmitAttemptDto } from './dto.js';
+import {
+  LessonTutorService,
+  type TutorMessage,
+} from './lesson-tutor.service.js';
 import {
   LessonsService,
   type CompleteView,
@@ -56,6 +60,7 @@ export class LessonsController {
   constructor(
     private readonly lessons: LessonsService,
     private readonly quizzes: QuizzesService,
+    private readonly tutor: LessonTutorService,
   ) {}
 
   /** The lesson with its stored content, videos, quiz summary and job states. Opening it marks it in progress. */
@@ -65,6 +70,33 @@ export class LessonsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<LessonView> {
     return this.lessons.open(user.id, id);
+  }
+
+  /** The learner's tutor chat on this lesson, oldest first. */
+  @Get('lessons/:id/questions')
+  questions(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<TutorMessage[]> {
+    return this.tutor.list(user.id, id);
+  }
+
+  /** Ask the tutor about this lesson. */
+  @Post('lessons/:id/questions')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: hours(1) } })
+  @ApiBadRequestResponse({ description: 'Invalid body.' })
+  @ApiConflictResponse({ description: 'LESSON_NOT_READY or TURN_IN_PROGRESS.' })
+  @ApiTooManyRequestsResponse({
+    description: 'More than 60 questions an hour.',
+  })
+  @ApiServiceUnavailableResponse({ description: 'AI_UNAVAILABLE.' })
+  ask(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AskLessonDto,
+  ): Promise<{ reply: string }> {
+    return this.tutor.ask(user.id, id, dto.content);
   }
 
   /** Queue content generation (202). Idempotent while a job runs; stored content is never regenerated. */

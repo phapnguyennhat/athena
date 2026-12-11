@@ -1,8 +1,11 @@
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsInt,
+  IsString,
+  Length,
   Max,
   Min,
 } from 'class-validator';
@@ -30,4 +33,11 @@ export class CheckAnswerDto {
   @Min(0)
   @Max(3)
   answer: number;
+}
+
+export class AskLessonDto {
+  @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Length(1, 500)
+  content: string;
 }
