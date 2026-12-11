@@ -193,6 +193,5 @@ export function validateExtendOutput(raw: unknown): ExtendOutput {
   };
 }
 
-/** The model's `ready` is advisory: the server also requires every mandatory field. */
-export const serverReady = (out: ChatOutput): boolean =>
-  out.ready && !!out.preferences.topic && !!out.preferences.level;
+/** The model's `ready` is advisory: the server also requires the topic. Level is optional. */
+export const serverReady = (out: ChatOutput): boolean => out.ready && !!out.preferences.topic;

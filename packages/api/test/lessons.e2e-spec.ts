@@ -170,6 +170,26 @@ describe('Lessons, quizzes, progress and streak (e2e)', () => {
     expect((await owner.get('/dashboard').expect(200)).body).toMatchObject({ streak: { current: 1 }, continue: null });
   });
 
+  it('checks one answer at a time: that question key only, nothing recorded, bad indexes and strangers refused', async () => {
+    const u = await newUser();
+    const lessonId = (await u.activePath()).modules[0].lessons[0].id;
+    await u.settle((await u.post(`/lessons/${lessonId}/generate-content`).expect(202)).body.id);
+    await u.settle((await u.post(`/lessons/${lessonId}/quiz/generate`).expect(202)).body.id);
+    const quiz = (await u.get(`/lessons/${lessonId}/quiz`).expect(200)).body;
+    const check = (body: object) => u.post(`/quizzes/${quiz.id}/check`, body);
+
+    expect((await check({ question: 0, answer: 0 }).expect(200)).body).toEqual({
+      answer: 1,
+      correct: false,
+      explanation: expect.any(String),
+    });
+    expect((await check({ question: 0, answer: 1 }).expect(200)).body.correct).toBe(true);
+    await check({ question: 5, answer: 0 }).expect(400);
+    await check({ question: 0, answer: 4 }).expect(400);
+    await (await newUser()).post(`/quizzes/${quiz.id}/check`, { question: 0, answer: 1 }).expect(404);
+    expect((await u.get(`/lessons/${lessonId}/quiz`).expect(200)).body.attempts).toBe(0);
+  });
+
   /** Rows still hanging off these content ids: the content itself, its videos, quiz and quiz attempts. */
   const leftovers = async (contentIds: string[]) =>
     (

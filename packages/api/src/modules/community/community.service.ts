@@ -169,8 +169,8 @@ export class CommunityService {
     return rows.map(toPath);
   }
 
-  /** Up to 3 public courses close to a brief (same level), offered before generating a new one. */
-  async matches(userId: string, q: { topic: string; level: string }): Promise<CommunityPath[]> {
+  /** Up to 3 public courses close to a brief (same level if it has one), offered before generating a new one. */
+  async matches(userId: string, q: { topic: string; level?: string }): Promise<CommunityPath[]> {
     const n = await this.ownPublicCount(userId);
     const { ids } = await this.searching(() =>
       this.search.similar({ q: q.topic, level: q.level, limit: Math.min(MATCHES + n, MAX_PAGE) }),

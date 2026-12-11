@@ -58,7 +58,8 @@ export class GeminiPathAi extends PathAi {
       await this.call(toContents(input), {
         systemInstruction: CHAT_SYSTEM,
         temperature: 0.4,
-        maxOutputTokens: 400,
+        // Room for the reply plus the goal and details notes.
+        maxOutputTokens: 800,
         thinkingConfig: NO_THINKING,
         responseSchema: CHAT_SCHEMA,
       }),

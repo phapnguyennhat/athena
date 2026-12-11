@@ -1,21 +1,33 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ScrollView as RNScrollView } from 'react-native';
-import { QuizSkeleton } from '@/components/skeleton';
+import { AccessibilityInfo, Platform, ScrollView as RNScrollView } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Mascot } from '@/components/mascot';
+import { Mascot, type Mood } from '@/components/mascot';
 import { Retry } from '@/components/retry';
-import { ScreenHeader } from '@/components/screen-header';
+import { IconButton, ScreenHeader } from '@/components/screen-header';
+import { Segments } from '@/components/segments';
+import { QuizSkeleton } from '@/components/skeleton';
 import { toast } from '@/components/toast';
 import { useLoad } from '@/hooks/use-load';
 import { ApiError } from '@/lib/api';
 import { describeError } from '@/lib/errors';
 import { syncStreakReminder } from '@/lib/streak-reminder';
-import { generateQuiz, getLesson, getQuiz, submitAttempt, type AttemptResult, type Quiz } from '@/lib/learning-api';
+import {
+  checkAnswer,
+  completeLesson,
+  generateQuiz,
+  getLesson,
+  getQuiz,
+  submitAttempt,
+  type AttemptResult,
+  type CheckResult,
+  type Quiz,
+} from '@/lib/learning-api';
 import type { JobView } from '@/lib/learning-paths-api';
 import { watchJob } from '@/lib/socket';
-import { Pressable, SafeAreaView, Text, View, useCSSVariable } from '@/tw';
+import { Pressable, SafeAreaView, ScrollView, Text, View } from '@/tw';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -32,22 +44,71 @@ async function loadQuiz(lessonId: string): Promise<{ quiz: Quiz | null; job: Job
   }
 }
 
+/** Four lines of the question's `leading-6`. */
+const QUESTION_HEIGHT = 96;
+
+/** A longer question keeps that height and creeps upwards; touching it hands the scrolling to the learner. */
+function QuestionText({ children }: { children: string }) {
+  const reduced = useReducedMotion();
+  const ref = useRef<ComponentRef<typeof RNScrollView>>(null);
+  const [height, setHeight] = useState(0);
+  const [touched, setTouched] = useState(false);
+  const overflow = height - QUESTION_HEIGHT;
+
+  useEffect(() => {
+    if (reduced || touched || overflow <= 0) return;
+    let y = 0;
+    let tick: ReturnType<typeof setInterval>;
+    // Time to read the first lines, then about one line every two seconds.
+    const start = setTimeout(() => {
+      tick = setInterval(() => {
+        y += 0.5;
+        ref.current?.scrollTo({ y, animated: false });
+        if (y >= overflow) clearInterval(tick);
+      }, 40);
+    }, 3000);
+    return () => {
+      clearTimeout(start);
+      clearInterval(tick);
+    };
+  }, [reduced, touched, overflow]);
+
+  return (
+    <RNScrollView
+      ref={ref}
+      style={{ maxHeight: QUESTION_HEIGHT, flexGrow: 0 }}
+      // Keeps the persistent scrollbar off the text.
+      contentContainerStyle={{ paddingRight: 8 }}
+      nestedScrollEnabled
+      persistentScrollbar
+      onTouchStart={() => setTouched(true)}
+      onContentSizeChange={(_, h) => setHeight(h)}>
+      <Text accessibilityRole="header" className="text-[17px] leading-6 font-bold text-ink">
+        {children}
+      </Text>
+    </RNScrollView>
+  );
+}
+
 export default function QuizScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { data, setData, error, reload } = useLoad(() => loadQuiz(id));
   const quiz = data?.quiz ?? null;
-  const [answers, setAnswers] = useState<(number | undefined)[]>([]);
+  // One question at a time. A checked answer is locked: the first pick is what gets submitted.
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<number[]>([]);
+  const [checked, setChecked] = useState<CheckResult | null>(null);
   const [result, setResult] = useState<AttemptResult | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  // The score sits at the top: jump there after submitting and on retry.
+  /** Set once a perfect score has completed the lesson. */
+  const [completed, setCompleted] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
   const scroller = useRef<ComponentRef<typeof RNScrollView>>(null);
-  // After the result (or the reset) has rendered: scrolling earlier is undone by the re-layout.
+  // A new question or the score starts at the top.
   useEffect(() => {
     scroller.current?.scrollTo({ y: 0, animated: false });
-  }, [result]);
-  const ok = useCSSVariable('--color-ink');
-  const bad = useCSSVariable('--color-tint-ink');
+  }, [index, result]);
 
   const job = data?.job ?? null;
   const pending = job && (job.status === 'queued' || job.status === 'running') ? job.id : null;
@@ -77,31 +138,91 @@ export default function QuizScreen() {
     }
   };
 
-  const submit = async () => {
-    if (!quiz) return;
-    setSubmitting(true);
+  // The live regions are Android-only; this keeps the spoken feedback on iOS too.
+  const announce = (text: string) => {
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  };
+
+  const question = quiz?.questions[index];
+  const picked = answers[index];
+  const last = !!quiz && index === quiz.questions.length - 1;
+  const passed = !!result && result.correct === result.total;
+
+  const check = async () => {
+    setBusy(true);
     try {
-      const r = await submitAttempt(quiz.id, answers as number[]);
-      setResult(r);
-      syncStreakReminder(r.streak);
+      const r = await checkAnswer(quiz!.id, index, picked);
+      setChecked(r);
+      announce(`${r.correct ? 'Đúng.' : 'Chưa đúng.'} ${r.explanation}`);
     } catch (e) {
       toast.fromError(e);
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   };
 
+  const finish = async () => {
+    setBusy(true);
+    try {
+      const r = await submitAttempt(quiz!.id, answers);
+      let streak = r.streak;
+      if (r.correct === r.total) {
+        // shortcut: the app completes the lesson, the API doesn't enforce the pass; move into submit if it must.
+        try {
+          const done = await completeLesson(id);
+          streak = done.streak;
+          const summary = `${done.pathProgress.done}/${done.pathProgress.total} bài`;
+          setCompleted(summary);
+          announce(`Đã hoàn thành bài. ${summary}`);
+        } catch (e) {
+          // A draft path has no progress to record.
+          if (!(e instanceof ApiError && e.code === 'PATH_NOT_STARTED')) toast.fromError(e);
+        }
+      }
+      setResult({ ...r, streak });
+      syncStreakReminder(streak);
+    } catch (e) {
+      toast.fromError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const next = () => {
+    setChecked(null);
+    setIndex(index + 1);
+  };
+
   const retry = () => {
-    setResult(null);
+    setIndex(0);
     setAnswers([]);
+    setChecked(null);
+    setResult(null);
+    setCompleted(null);
     reload();
   };
 
-  const all = !!quiz && quiz.questions.every((_, i) => answers[i] !== undefined);
+  const mood: Mood = result ? (passed ? 'cheer' : 'encourage') : checked ? (checked.correct ? 'cheer' : 'oops') : 'teach';
+  const action = !checked
+    ? { label: 'Trả lời', onPress: check, disabled: picked === undefined }
+    : last
+      ? { label: 'Xem kết quả', onPress: finish, disabled: false }
+      : { label: 'Câu tiếp theo', onPress: next, disabled: false };
+  const off = action.disabled || busy;
+  const asking = !!question && !result;
+  const right = !!checked?.correct;
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
-      <ScreenHeader title="Bài kiểm tra" />
+    <SafeAreaView className="flex-1 bg-canvas" edges={asking ? ['top'] : ['top', 'bottom']}>
+      {asking ? (
+        <View className="h-14 flex-row items-center gap-3 pr-5 pl-3">
+          <IconButton name={{ ios: 'xmark', android: 'close', web: 'close' }} label="Đóng bài kiểm tra" onPress={close} />
+          <Segments total={quiz.questions.length} filled={index + 1} label={`Câu ${index + 1} trên ${quiz.questions.length}`} />
+        </View>
+      ) : (
+        <ScreenHeader title="Bài kiểm tra" />
+      )}
       {!quiz ? (
         failed ? (
           <View className="items-center gap-4 px-5 py-16">
@@ -114,101 +235,110 @@ export default function QuizScreen() {
         ) : error ? (
           <Retry onPress={reload} />
         ) : (
-          <QuizSkeleton caption={pending ? 'AI đang soạn câu hỏi từ bài học…' : undefined} />
+          <QuizSkeleton />
         )
       ) : (
         <>
-          <RNScrollView ref={scroller} contentContainerStyle={{ gap: 20, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32 }}>
-            {result ? (
-              <View className="-mb-4 items-center">
-                <Mascot mood={result.correct * 2 >= result.total ? 'cheer' : 'encourage'} size={180} />
-              </View>
-            ) : null}
-            {result ? (
-              <View accessibilityLiveRegion="polite" className="items-center gap-1 rounded-3xl bg-tint p-6">
-                <Text className="text-[44px] leading-[52px] font-black text-on-tint">
-                  {result.correct}/{result.total}
-                </Text>
-                <Text className="text-center text-[15px] font-semibold text-on-tint">
-                  {result.correct === result.total ? 'Xuất sắc! Đúng tất cả.' : result.correct * 2 >= result.total ? 'Khá lắm! Xem lại các câu sai bên dưới.' : 'Đọc lại bài rồi thử lần nữa nhé.'}
-                </Text>
-                <Text className="text-[13px] text-on-tint opacity-70">Chuỗi học: {result.streak.current} ngày</Text>
-              </View>
-            ) : quiz.best ? (
-              <Text className="text-[14px] text-ink-muted">
-                Đã làm {quiz.attempts} lần · cao nhất {quiz.best.correct}/{quiz.best.total}
-              </Text>
-            ) : null}
-            {quiz.questions.map((q, qi) => {
-              const r = result?.results[qi];
-              return (
-                <View key={qi} className="gap-2">
-                  <Text className="text-[13px] font-semibold text-ink-muted">
-                    Câu {qi + 1}/{quiz.questions.length}
-                  </Text>
-                  <Text className="text-[17px] leading-[25px] font-bold text-ink">{q.prompt}</Text>
-                  <View accessibilityRole="radiogroup" className="gap-2">
-                    {q.options.map((o, oi) => {
-                      const picked = (r ? r.selected : answers[qi]) === oi;
-                      const isAnswer = r && r.answer === oi;
-                      const wrongPick = r && picked && !r.correct;
-                      return (
-                        <Pressable
-                          key={oi}
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: picked, disabled: !!r }}
-                          accessibilityLabel={`${LETTERS[oi]}. ${o}${isAnswer ? ', đáp án đúng' : ''}${wrongPick ? ', bạn chọn sai' : ''}`}
-                          disabled={!!r}
-                          onPress={() => setAnswers((a) => Object.assign([...a], { [qi]: oi }))}
-                          className={`min-h-12 flex-row items-center gap-3 rounded-2xl border-2 px-4 py-3 active:opacity-70 ${
-                            isAnswer ? 'border-ink bg-surface' : wrongPick ? 'border-tint-ink bg-surface' : picked ? 'border-tint bg-surface' : 'border-line bg-surface'
-                          }`}>
-                          <Text className={`w-5 text-[15px] font-bold ${picked ? 'text-tint-ink' : 'text-ink-muted'}`}>{LETTERS[oi]}</Text>
-                          <Text className="flex-1 text-[15px] leading-[22px] text-ink">{o}</Text>
-                          {isAnswer ? (
-                            <SymbolView name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }} size={20} tintColor={ok as string} />
-                          ) : wrongPick ? (
-                            <SymbolView name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }} size={20} tintColor={bad as string} />
-                          ) : null}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  {r ? (
-                    <View className="rounded-2xl bg-well p-3">
-                      <Text className="text-[14px] leading-[21px] text-ink">
-                        <Text className="font-bold">{r.correct ? 'Đúng. ' : 'Chưa đúng. '}</Text>
-                        {r.explanation}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </RNScrollView>
-          <View className="flex-row gap-2 border-t border-line px-5 pt-3 pb-2">
+          <RNScrollView
+            ref={scroller}
+            // The feedback sheet shrinks this area: keep the last options in view.
+            onLayout={() => checked && !result && scroller.current?.scrollToEnd({ animated: true })}
+            contentContainerStyle={{ gap: 16, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32 }}>
             {result ? (
               <>
-                <Pressable accessibilityRole="button" onPress={retry} className="min-h-14 flex-1 items-center justify-center rounded-[28px] border border-line bg-surface active:opacity-70">
-                  <Text className="text-base font-bold text-ink">Làm lại</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => router.back()} className="min-h-14 flex-1 items-center justify-center rounded-[28px] bg-tint ios:active:opacity-80">
-                  <Text className="text-base font-bold text-on-tint">Về bài học</Text>
-                </Pressable>
+                <View className="-mb-4 items-center">
+                  <Mascot mood={mood} size={180} />
+                </View>
+                <View accessibilityLiveRegion="polite" className="items-center gap-1 rounded-3xl bg-tint p-6">
+                  <Text className="text-[44px] leading-[52px] font-black text-on-tint">
+                    {result.correct}/{result.total}
+                  </Text>
+                  <Text className="text-center text-[15px] font-semibold text-on-tint">
+                    {passed ? 'Xuất sắc! Đúng tất cả.' : 'Cần đúng tất cả để hoàn thành bài. Làm lại nhé!'}
+                  </Text>
+                  {completed ? <Text className="text-center text-[15px] font-bold text-on-tint">Đã hoàn thành bài! {completed}</Text> : null}
+                  <Text className="text-[13px] text-on-tint opacity-70">Chuỗi học: {result.streak.current} ngày</Text>
+                </View>
               </>
-            ) : (
+            ) : question ? (
+              <>
+                <View className="flex-row items-end gap-1">
+                  {/* Mirrored while asking, so the ruler points at the question. */}
+                  <Mascot key={index} mood={mood} size={112} flip={mood === 'teach'} />
+                  <View className="mb-4 flex-1 rounded-[20px] rounded-bl-md border-2 border-line bg-surface p-3.5">
+                    <QuestionText key={index}>{question.prompt}</QuestionText>
+                  </View>
+                </View>
+                <View accessibilityRole="radiogroup" className="gap-2.5">
+                  {question.options.map((o, oi) => {
+                    const mine = picked === oi;
+                    const isAnswer = checked?.answer === oi;
+                    const wrongPick = !!checked && mine && !checked.correct;
+                    const look = isAnswer
+                      ? 'border-good bg-good-soft'
+                      : wrongPick
+                        ? 'border-tint-ink bg-bad-soft'
+                        : mine && !checked
+                          ? 'border-tint bg-surface'
+                          : 'border-line bg-surface';
+                    return (
+                      <Pressable
+                        key={oi}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: mine, disabled: !!checked || busy }}
+                        accessibilityLabel={`${LETTERS[oi]}. ${o}${isAnswer ? ', đáp án đúng' : ''}${wrongPick ? ', bạn chọn sai' : ''}`}
+                        disabled={!!checked || busy}
+                        onPress={() => setAnswers((a) => Object.assign([...a], { [index]: oi }))}
+                        className={`min-h-14 flex-row items-center gap-3 rounded-[18px] border-2 border-b-4 px-3.5 py-2.5 active:opacity-70 ${look}`}>
+                        <View className={`h-7 w-7 items-center justify-center rounded-[9px] ${mine && !checked ? 'bg-tint' : 'bg-well'}`}>
+                          <Text className={`text-[15px] font-extrabold ${mine && !checked ? 'text-on-tint' : 'text-ink'}`}>{LETTERS[oi]}</Text>
+                        </View>
+                        <Text className="flex-1 text-[15px] leading-5 text-ink">{o}</Text>
+                        {isAnswer ? (
+                          <Text className="text-[14px] font-extrabold text-good">Đúng</Text>
+                        ) : wrongPick ? (
+                          <Text className="text-[14px] font-extrabold text-tint-ink">Sai</Text>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+          </RNScrollView>
+          {result ? (
+            <View className="flex-row gap-2 border-t border-line px-5 pt-3 pb-2">
+              <Pressable accessibilityRole="button" onPress={retry} className="min-h-14 flex-1 items-center justify-center rounded-[28px] border border-line bg-surface active:opacity-70">
+                <Text className="text-base font-bold text-ink">Làm lại</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => router.back()} className="min-h-14 flex-1 items-center justify-center rounded-[28px] bg-tint ios:active:opacity-80">
+                <Text className="text-base font-bold text-on-tint">Về bài học</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View
+              // The sheet paints through the bottom inset instead of stopping above it.
+              style={{ paddingBottom: 12 + insets.bottom }}
+              className={`gap-3 rounded-t-[28px] px-5 pt-4 ${!checked ? '' : right ? 'bg-good-soft' : 'bg-bad-soft'}`}>
+              {checked ? (
+                // Scrolls so a long explanation can't push the question off screen.
+                <ScrollView className="max-h-32 grow-0">
+                  <View accessibilityLiveRegion="polite" className="gap-0.5">
+                    <Text className={`text-[20px] leading-7 font-black ${right ? 'text-good' : 'text-tint-ink'}`}>{right ? 'Chính xác!' : 'Chưa đúng rồi'}</Text>
+                    <Text className="text-[14px] leading-5 text-ink">{checked.explanation}</Text>
+                  </View>
+                </ScrollView>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !all || submitting }}
-                disabled={!all || submitting}
-                onPress={submit}
-                className={`min-h-14 flex-1 items-center justify-center rounded-[28px] ${all && !submitting ? 'bg-tint' : 'border border-line bg-well'}`}>
-                <Text className={`text-base font-bold ${all && !submitting ? 'text-on-tint' : 'text-ink-muted'}`}>
-                  {all ? 'Nộp bài' : `Còn ${quiz.questions.filter((_, i) => answers[i] === undefined).length} câu`}
-                </Text>
+                accessibilityState={{ disabled: off }}
+                disabled={off}
+                onPress={action.onPress}
+                className={`min-h-14 items-center justify-center rounded-[28px] ${off ? 'border border-line bg-well' : right ? 'bg-good' : 'bg-tint'}`}>
+                <Text className={`text-base font-extrabold ${off ? 'text-ink-muted' : right ? 'text-on-good' : 'text-on-tint'}`}>{action.label}</Text>
               </Pressable>
-            )}
-          </View>
+            </View>
+          )}
         </>
       )}
     </SafeAreaView>

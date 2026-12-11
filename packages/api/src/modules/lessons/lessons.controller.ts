@@ -24,7 +24,7 @@ import { Throttle, hours } from '@nestjs/throttler';
 import { UserThrottlerGuard } from '../../common/user-throttler.guard.js';
 import type { JobView } from '../ai-jobs/ai-jobs.service.js';
 import { User } from '../users/user.entity.js';
-import { SubmitAttemptDto } from './dto.js';
+import { CheckAnswerDto, SubmitAttemptDto } from './dto.js';
 import {
   LessonsService,
   type CompleteView,
@@ -33,6 +33,7 @@ import {
 import {
   QuizzesService,
   type AttemptResult,
+  type CheckResult,
   type QuizView,
 } from './quizzes.service.js';
 import { StreakService, type StreakView } from './streak.service.js';
@@ -117,6 +118,20 @@ export class LessonsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<QuizView> {
     return this.quizzes.forLesson(user.id, id);
+  }
+
+  /** Check one answer while taking the quiz: returns that question's key and explanation, records nothing. */
+  @Post('quizzes/:id/check')
+  @HttpCode(HttpStatus.OK)
+  @ApiBadRequestResponse({
+    description: 'INVALID_ANSWERS: no such question or option.',
+  })
+  check(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CheckAnswerDto,
+  ): Promise<CheckResult> {
+    return this.quizzes.check(user.id, id, dto.question, dto.answer);
   }
 
   /** Submit answers: graded server-side, returns explanations. Every attempt is kept. */

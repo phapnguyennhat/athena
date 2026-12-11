@@ -12,9 +12,9 @@ General self-learners: individuals learning any subject on their own (programmin
 
 ## Product Purpose
 
-Athena is a personal AI learning companion. The user enters a topic, their current level (Beginner / Intermediate / Advanced), an optional goal, available study time and content language. AI produces a structured learning path of ordered modules and lessons. Lessons are generated on demand (objectives, theory, examples, key takeaways, verified external resources), each with a quiz graded on the server. Completing lessons updates progress and a daily streak.
+Athena is a personal AI learning companion. The user enters a topic; the assistant asks about whatever is still unclear (level, goal, study time and so on, all optional). AI produces a structured learning path of ordered modules and lessons. Lessons are generated on demand (objectives, theory, examples, key takeaways, verified external resources), each with a quiz graded on the server. Completing lessons updates progress and a daily streak.
 
-Success for the MVP is one reliable, understandable loop for a single user: create a goal → receive a path → study a generated lesson → use a resource → complete a quiz → mark the lesson done → see progress and streak update → come back and continue.
+Success for the MVP is one reliable, understandable loop for a single user: create a goal → receive a path → study a generated lesson → use a resource → pass the quiz (which marks the lesson done) → see progress and streak update → come back and continue.
 
 ## Positioning
 
@@ -34,7 +34,8 @@ The user owns the path. Athena turns that user's own goal into a path built for 
 - **Language: Vietnamese only for the MVP.** Both UI copy and generated content are in Vietnamese.
 - **Auth: email + password against Athena's own API only.** No Google, Apple or other third-party sign-in. Users must sign in before using the app; onboarding is a short demo of the loop with no inputs.
 - Single-choice quizzes, 5 questions by default, retries allowed, explanations shown after submission. Answer keys never reach the client before grading.
-- A lesson can be marked complete without taking its quiz. Quiz completion and lesson completion are separate states.
+- A lesson is completed only by answering every quiz question correctly; there is no manual "mark as done". Learners may still open any lesson.
+- The quiz asks one question at a time with feedback after each; a checked answer is locked.
 - Streak: at most one per local calendar day, based on the user's IANA timezone. It is not the only measure of learning success.
 - Lesson content is sanitized Markdown or structured JSON. It is never raw HTML from the model.
 - Out of scope for MVP: admin course authoring, catalog/marketplace, social features, leaderboards, payments, open-ended AI chat tutor, live/hosted video, complex badges/achievements, collaboration, offline sync.

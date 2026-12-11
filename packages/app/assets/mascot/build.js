@@ -288,9 +288,103 @@ for (const [name, back] of [['cover', false], ['uncover', true]]) {
   });
 }
 
+// ---- chat: the owl while the learner creates a course. `note` writes the question down, `talk` answers, `wait` waits ----
+const eyeWhites = [500, 715].map((x) => oval(x, 632, 62, 68, C.white));
+const pupils = [500, 715].flatMap((x) => [oval(x, 640, 40, 40, C.eye), oval(x + 14, 622, 13, 13, C.white)]);
+// Eyelids can't be tweened over two layers, so a blink squashes whites and pupils together.
+const blink = (...at) => tween([[0, [100, 100]], ...at.flatMap((t) => [[t, [100, 100]], [t + 6, [100, 8]], [t + 14, [100, 100]]])]);
+const eyeLayers = (look, shut, k = {}) => [
+  ['pupils', pupils, { ...k, a: [607, 632], p: look, s: shut }],
+  ['eye-whites', eyeWhites, { ...k, a: [607, 632], s: shut }],
+];
+
+const pad = [
+  solid('M455 840L745 840L745 1055L455 1055Z', C.white, 22),
+  line('M455 840L745 840', C.woodDark, 32),
+  line('M495 900L705 900 M495 955L705 955 M495 1010L600 1010', C.woodDark, 16),
+];
+const pencil = [solid('M650 1000L670 958L820 840L852 880L702 998Z', C.wood, 10), fill('M650 1000L670 958L702 998Z', C.eye)];
+const scribble = (dx, dy) => tween(Array.from({ length: 13 }, (_, n) => [n * 10, [dx + (n % 2 ? -28 : 0), dy + (n % 4 === 3 ? 14 : 0)]]));
+
+clip('note', 120, {
+  root: { s: tween([[0, [40, 40]], [60, [40.5, 39.4]], [120, [40, 40]]]) },
+  list: [
+    ['wing-left', parts.wingRestLeft, { a: [385, 680], r: val(-22) }],
+    ['pencil', pencil, { p: scribble(0, 0) }],
+    // follows the pencil
+    ['wing-right', parts.wingRestRight, { a: [845, 680], r: tween(Array.from({ length: 13 }, (_, n) => [n * 10, n % 2 ? 28 : 20])) }],
+    ['pad', pad],
+    ['belly', parts.belly],
+    ['beak', parts.beak],
+    ...eyeLayers(val([607, 654]), blink(86)),
+    ['face', parts.face],
+    ['body', parts.body],
+    ['tufts', parts.tufts],
+    ['legs', parts.legs],
+  ],
+});
+
+// Beak open on these spans, drawn bigger than in `cheer` so it reads at avatar size.
+const words = [[6, 16], [24, 36], [42, 50], [58, 72], [84, 94], [100, 112], [120, 128]];
+const mouth = (open) => hold([[0, open ? 0 : 100], ...words.flatMap(([a, b]) => [[a, open ? 100 : 0], [b, open ? 0 : 100]])]);
+
+clip('talk', 150, {
+  root: { s: tween([[0, [40, 40]], [14, [40.8, 39.2]], [28, [40, 40]]]) },
+  head: { p: tween([[0, [615, 760]], [12, [615, 746]], [30, [615, 764]], [48, [615, 748]], [66, [615, 764]], [92, [615, 746]], [112, [615, 762]], [134, [615, 760]]]) },
+  list: [
+    ['belly', parts.belly],
+    ['beak', parts.beak, { head: true, o: mouth(false) }],
+    ['beak-open', parts.openBeak, { head: true, a: [615, 685], s: val([140, 140]), o: mouth(true) }],
+    ['eyes', parts.eyes, { head: true, a: [607, 632], s: blink(74) }],
+    ['face', parts.face, { head: true }],
+    ['wing-left', parts.wingRestLeft, { a: [385, 680], r: tween([[0, 0], [20, 26], [44, 8], [66, 30], [96, 10], [118, 22], [140, 0]]) }],
+    ['wing-right', parts.wingRestRight, { a: [845, 680], r: tween([[0, 0], [30, -8], [60, -24], [90, -6], [120, 0]]) }],
+    ['body', parts.body],
+    ['tufts', parts.tufts],
+    ['legs', parts.legs],
+  ],
+});
+
+const LOOK = [607, 632], ASIDE = [628, 626], DOWNWARD = [607, 650];
+clip('wait', 300, {
+  root: { s: tween([[0, [40, 40]], [75, [40.6, 39.2]], [150, [40, 40]], [225, [40.6, 39.2]], [300, [40, 40]]]) },
+  // curious head tilts, one each way
+  lean: { r: tween([[0, 0], [40, 0], [62, 7], [130, 7], [152, 0], [180, 0], [202, -6], [255, -6], [278, 0]]) },
+  list: [
+    ['belly', parts.belly],
+    ['beak', parts.beak],
+    ...eyeLayers(tween([[0, LOOK], [46, LOOK], [58, ASIDE], [126, ASIDE], [140, LOOK], [190, LOOK], [202, DOWNWARD], [250, DOWNWARD], [262, LOOK]]), blink(20, 156, 168)),
+    ['face', parts.face],
+    ['wing-left', parts.wingRestLeft, { a: [385, 680] }],
+    ['wing-right', parts.wingRestRight, { a: [845, 680] }],
+    ['body', parts.body],
+    ['tufts', parts.tufts],
+    ['legs', parts.legs, { planted: true }],
+  ],
+});
+
+// ---- oops: a wrong answer. Head shake with eyes shut, then a sympathetic tilt; never sad. 1.5 s once ----
+clip('oops', 90, {
+  root: {},
+  // The whole body sways; the face only slides a little with it, or it comes off the one-piece body.
+  lean: { r: tween([[0, 0], [8, -6], [18, 6], [28, -5], [38, 4], [46, 0], [56, 6], [74, 6], [88, 0]]) },
+  head: { p: tween([[0, [615, 760]], [8, [601, 760]], [18, [629, 760]], [28, [603, 760]], [38, [625, 760]], [46, [615, 760]]]) },
+  list: [
+    ['belly', parts.belly],
+    ['beak', parts.beak, { head: true }],
+    ['eyes', parts.eyes, { head: true, a: [607, 632], s: tween([[0, [100, 100]], [4, [100, 100]], [10, [100, 10]], [44, [100, 10]], [52, [100, 100]]]) }],
+    ['face', parts.face, { head: true }],
+    ['wing-left', parts.wingRestLeft, { a: [385, 680], r: tween([[0, 0], [44, 0], [58, 22], [72, 22], [88, 0]]) }],
+    ['wing-right', parts.wingRestRight, { a: [845, 680], r: tween([[0, 0], [44, 0], [58, -22], [72, -22], [88, 0]]) }],
+    ['body', parts.body],
+    ['tufts', parts.tufts],
+    ['legs', parts.legs, { planted: true }],
+  ],
+});
+
 // Self-check of the brief's limits.
 const assert = require('assert');
-for (const [name, length] of [['idle', 180], ['cheer', 120], ['encourage', 120], ['streak', 120], ['teach', 180], ['cover', PEEK], ['uncover', PEEK]]) {
+for (const [name, length] of [['idle', 180], ['cheer', 120], ['encourage', 120], ['streak', 120], ['teach', 180], ['cover', PEEK], ['uncover', PEEK], ['note', 120], ['talk', 150], ['wait', 300], ['oops', 90]]) {
   const file = `${__dirname}/${name}.json`;
   assert(fs.statSync(file).size < 50 * 1024, `${name}.json is over 50 KB`);
   assert.strictEqual(JSON.parse(fs.readFileSync(file)).op, length, `${name}.json has the wrong length`);

@@ -265,13 +265,13 @@ describe('Community API (e2e)', { timeout: 30_000 }, () => {
 
   describe('matches for a conversation', () => {
     // One open conversation per user: close the previous one first.
-    const conversation = async (userId: string, ready = true) => {
+    const conversation = async (userId: string, ready = true, withLevel = true) => {
       const repo = ds.getRepository(PathConversation);
       await repo.update({ userId, status: 'open' }, { status: 'closed' });
       const conv = await repo.save({
         userId,
         ready,
-        preferences: { topic: `Lập trình một ${run}`, level: 'beginner' as const },
+        preferences: { topic: `Lập trình một ${run}`, ...(withLevel && { level: 'beginner' as const }) },
       });
       return conv.id;
     };
@@ -283,6 +283,11 @@ describe('Community API (e2e)', { timeout: 30_000 }, () => {
       expect((body as Item[]).map((i) => i.id)).toContain(p.l1);
       expect(body.length).toBeLessThanOrEqual(3);
       anonymous(body);
+    });
+
+    it('matches a brief without a level', async () => {
+      const { body } = await matches(http, c.auth, await conversation(c.id, true, false)).expect(200);
+      expect((body as Item[]).map((i) => i.id)).toContain(p.l1);
     });
 
     it("never returns the caller's own visible course or drafts", async () => {

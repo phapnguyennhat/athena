@@ -156,8 +156,9 @@ A user wants to learn Java Spring Boot.
 1.  User opens the create-learning-path screen.
 2.  User enters:
     -   Topic or subject (required).
-    -   Current knowledge level (required; suggested values: Beginner,
-        Intermediate, Advanced).
+    -   Current knowledge level (optional; Beginner, Intermediate or
+        Advanced). The assistant asks only what would change the path,
+        about the level or anything else.
     -   Learning goal (optional but recommended).
     -   Available study time (optional; e.g. hours per week).
     -   Preferred content language (optional; use app default if
@@ -211,7 +212,8 @@ quiz. Keep answer keys server-side until grading is complete.
 
 ## 4.4 Complete a lesson
 
-1.  User selects "Mark as completed".
+1.  User answers every question of the lesson quiz correctly (changed
+    2026-12-11; there is no manual "Mark as completed").
 2.  Backend verifies that the lesson belongs to a learning path
     accessible to the user.
 3.  Backend creates or updates the user's lesson progress.
@@ -220,9 +222,9 @@ quiz. Keep answer keys server-side until grading is complete.
 6.  Recalculate or update the user's streak.
 7.  Return updated progress and streak information.
 
-Define whether a lesson can be marked complete without taking a quiz.
-Recommended MVP behavior: yes. Quiz completion and lesson completion are
-separate states.
+A lesson is completed only through a perfect quiz attempt. Learners may
+still open any lesson. The app enforces this; the completion endpoint
+does not yet check for a passing attempt.
 
 ## 4.5 Resume learning
 
@@ -948,7 +950,7 @@ pass.
 ## Learning path
 
 -   [ ] An authenticated user can create a learning path from a topic.
--   [ ] The user can provide a level and optional learning goal.
+-   [ ] The user can provide an optional level, goal and other details.
 -   [ ] AI output is schema-validated before persistence.
 -   [ ] The generated path contains ordered modules and lessons.
 -   [ ] A user cannot view or modify another user's path.

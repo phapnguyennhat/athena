@@ -30,9 +30,15 @@ const code = (fn: () => unknown) => {
 };
 
 describe('serverReady', () => {
-  it('is false when the model says ready but the level is missing', () => {
-    const out = validateChatOutput(chat({ preferences: { topic: 'SQL' } }));
-    expect(serverReady(out)).toBe(false);
+  it('is true without a level, which is optional', () => {
+    expect(serverReady(validateChatOutput(chat({ preferences: { topic: 'SQL' } })))).toBe(true);
+  });
+  it('keeps the goal and details gathered by follow-up questions', () => {
+    const preferences = { topic: 'SQL', goal: 'Làm báo cáo', details: 'Đã biết Excel' };
+    expect(validateChatOutput(chat({ preferences })).preferences).toEqual(preferences);
+  });
+  it('is false when the model says ready but the topic is missing', () => {
+    expect(serverReady(validateChatOutput(chat({ preferences: { level: 'beginner' } })))).toBe(false);
   });
   it('drops a daily-minutes field the model may still send', () => {
     expect(

@@ -127,16 +127,22 @@ export function PathSkeleton({ caption }: { caption?: string }) {
   );
 }
 
-/** Lesson body. With `caption`, it stands for AI generation in progress (the caption says so). */
-export function LessonBodySkeleton({ caption }: { caption?: string }) {
+const LESSON_CAPTION = 'Cú đang chuẩn bị bài giảng cho bạn…';
+const QUIZ_CAPTION = 'Cú đang chuẩn bị bài kiểm tra cho bạn…';
+
+function Caption({ children }: { children: string }) {
   return (
-    <SkeletonGroup label={caption}>
+    <Text accessibilityLiveRegion="polite" className="text-[15px] font-semibold text-ink-muted">
+      {children}
+    </Text>
+  );
+}
+
+export function LessonBodySkeleton() {
+  return (
+    <SkeletonGroup label={LESSON_CAPTION}>
       <View className="gap-6">
-        {caption ? (
-          <Text accessibilityLiveRegion="polite" className="text-[15px] font-semibold text-ink-muted">
-            {caption}
-          </Text>
-        ) : null}
+        <Caption>{LESSON_CAPTION}</Caption>
         <Lines n={4} h="h-[18px]" />
         {[0, 1].map((i) => (
           <View key={i} className="gap-3">
@@ -165,47 +171,37 @@ export function LessonSkeleton() {
   );
 }
 
-export function QuizSkeleton({ caption }: { caption?: string }) {
+export function QuizSkeleton() {
   return (
-    <SkeletonGroup label={caption}>
-      <View className="gap-5 px-5 pt-2">
-        {caption ? (
-          <Text accessibilityLiveRegion="polite" className="text-[15px] font-semibold text-ink-muted">
-            {caption}
-          </Text>
-        ) : null}
-        {[0, 1].map((q) => (
-          <View key={q} className="gap-2">
-            <Bone className="h-3.5 w-16" />
-            <Bone className="h-5 w-full" />
-            <Bone className="mb-1 h-5 w-3/4" />
-            {[0, 1, 2, 3].map((o) => (
-              <Bone key={o} className="h-14 w-full rounded-2xl" />
-            ))}
-          </View>
+    <SkeletonGroup label={QUIZ_CAPTION}>
+      <View className="gap-4 px-5 pt-2">
+        <Caption>{QUIZ_CAPTION}</Caption>
+        <Bone className="h-2 w-full rounded-full" />
+        <Bone className="h-28 w-28 rounded-full" />
+        <Bone className="h-5 w-full" />
+        <Bone className="h-5 w-3/4" />
+        {[0, 1, 2, 3].map((o) => (
+          <Bone key={o} className="h-14 w-full rounded-2xl" />
         ))}
       </View>
     </SkeletonGroup>
   );
 }
 
-/** Chat history placeholder: alternating assistant lines and user bubbles. */
+/** The course questions while they load: progress, the owl's question, the answers. */
 export function ChatSkeleton() {
   return (
     <SkeletonGroup>
-      <View className="gap-5 px-5 pt-4">
-        <View className="flex-row gap-3 pr-6">
-          <Bone className="h-7 w-7 rounded-full" />
-          <View className="flex-1">
-            <Lines n={2} />
-          </View>
+      <View className="gap-6 px-5 pt-4">
+        <Bone className="h-24 w-full rounded-3xl" />
+        <View className="flex-row items-end gap-2">
+          <Bone className="h-28 w-28 rounded-full" />
+          <Bone className="h-24 flex-1 rounded-[20px]" />
         </View>
-        <Bone className="h-11 w-2/5 self-end rounded-3xl" />
-        <View className="flex-row gap-3 pr-6">
-          <Bone className="h-7 w-7 rounded-full" />
-          <View className="flex-1">
-            <Lines n={2} />
-          </View>
+        <View className="gap-2.5">
+          {[0, 1, 2].map((i) => (
+            <Bone key={i} className="h-14 w-full rounded-[18px]" />
+          ))}
         </View>
       </View>
     </SkeletonGroup>

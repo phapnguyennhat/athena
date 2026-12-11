@@ -7,8 +7,10 @@ import { CourseRow } from '@/components/community-cards';
 import { copyCommunityPath, type CommunityPath } from '@/lib/community-api';
 
 import { useAuth, useSignedOutHref } from '@/auth';
+import { Mascot } from '@/components/mascot';
+import { IconButton } from '@/components/screen-header';
 import { StateMark } from '@/components/state-mark';
-import { TypingBubble } from '@/components/typing-bubble';
+import { TypingDots } from '@/components/typing-bubble';
 import { ApiError } from '@/lib/api';
 import {
   generatePath,
@@ -40,10 +42,7 @@ const describe = (f: Failure) => describeError(f instanceof ApiError ? f : f.cod
 /** These errors are only fixed by a fresh conversation. */
 const needsRestart = (e: Failure | null) => e?.code === 'CONVERSATION_LIMIT' || e?.code === 'CONVERSATION_CLOSED';
 
-/** Required before generating. Mirrors the server's `ready` rule. */
-const missingCount = (p: Preferences) => [p.topic, p.level].filter((v) => !v).length;
-
-function Header({ title, onBack, onNewChat }: { title: string; onBack: () => void; onNewChat?: () => void }) {
+function Header({ title, onBack }: { title: string; onBack: () => void }) {
   const ink = useCSSVariable('--color-ink');
   return (
     <View className="h-14 flex-row items-center gap-3 px-3">
@@ -57,63 +56,34 @@ function Header({ title, onBack, onNewChat }: { title: string; onBack: () => voi
       <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-[17px] font-bold text-ink">
         {title}
       </Text>
-      {onNewChat ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Cuộc trò chuyện mới"
-          onPress={onNewChat}
-          className="h-11 w-11 items-center justify-center rounded-full bg-surface active:opacity-70">
-          <SymbolView name={{ ios: 'square.and.pencil', android: 'edit_square', web: 'edit_square' }} size={18} tintColor={ink as string} />
-        </Pressable>
-      ) : null}
     </View>
   );
 }
 
-/** What the chat has learned so far, as a compact strip under the header so progress stays visible while chatting. */
-function Brief({ p }: { p: Preferences }) {
-  const check = useCSSVariable('--color-tint-ink');
+/** What the owl has noted so far, so the learner can check it while answering. */
+function Notes({ p }: { p: Preferences }) {
+  // The topic is required; the rest only shows once the owl has it.
   const items = [
     ['Chủ đề', p.topic],
-    ['Trình độ', p.level && LEVEL_LABEL[p.level]],
-    ...(p.goal ? ([['Mục tiêu', p.goal]] as const) : []),
-  ] as const;
+    ...(p.level ? [['Trình độ', LEVEL_LABEL[p.level]]] : []),
+    ...(p.goal ? [['Mục tiêu', p.goal]] : []),
+    ...(p.details ? [['Ghi chú', p.details]] : []),
+  ];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0 border-b border-line" contentContainerClassName="gap-2 px-5 pb-3">
-      {items.map(([label, value]) => (
+    <View className="rounded-3xl border border-line bg-surface px-4 pt-3 pb-1">
+      <Text accessibilityRole="header" className="text-[13px] font-extrabold text-tint-ink">
+        Cú đã ghi
+      </Text>
+      {items.map(([label, value], i) => (
         <View
           key={label}
           accessible
           accessibilityLabel={`${label}: ${value || 'chưa có'}`}
-          className={`max-w-56 flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 ${value ? 'border-line bg-surface' : 'border-dashed border-mark-off'}`}>
-          {value ? (
-            <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} size={12} weight="bold" tintColor={check as string} />
-          ) : null}
-          <Text numberOfLines={1} className={`text-[13px] ${value ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
-            {value || label}
-          </Text>
+          className={`flex-row justify-between gap-3 py-2.5 ${i ? 'border-t border-line' : ''}`}>
+          <Text className="text-[15px] text-ink-muted">{label}</Text>
+          <Text className={`flex-1 text-right text-[15px] ${value ? 'font-extrabold text-ink' : 'text-ink-muted'}`}>{value || 'Chưa có'}</Text>
         </View>
       ))}
-    </ScrollView>
-  );
-}
-
-function Message({ m }: { m: ChatMessage }) {
-  const tint = useCSSVariable('--color-tint-ink');
-  if (m.role === 'user') {
-    return (
-      <View className="max-w-[82%] self-end rounded-3xl rounded-br-md bg-tint px-4 py-2.5">
-        <Text className="text-[16px] leading-6 text-on-tint">{m.content}</Text>
-      </View>
-    );
-  }
-  // Assistant replies read as text from the AI, not bubbles: the avatar marks who is speaking.
-  return (
-    <View className="flex-row gap-3 pr-6">
-      <View className="mt-0.5 h-7 w-7 items-center justify-center rounded-full border border-line bg-surface">
-        <SymbolView name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} size={14} tintColor={tint as string} />
-      </View>
-      <Text className="flex-1 text-[16px] leading-6 text-ink">{m.content}</Text>
     </View>
   );
 }
@@ -178,7 +148,11 @@ export default function NewPathScreen() {
   const muted = useCSSVariable('--color-ink-muted');
   const onTint = useCSSVariable('--color-on-tint');
   const placeholder = useCSSVariable('--color-ink-muted');
-  const missing = missingCount(prefs);
+
+  // A new question starts at the top.
+  useEffect(() => {
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [messages.length]);
 
   const showDraft = useCallback((draft: LearningPath) => {
     setPath(draft);
@@ -334,10 +308,6 @@ export default function NewPathScreen() {
     }
   };
 
-  // Quick replies belong to the latest assistant message only.
-  const last = messages.at(-1);
-  const quick = last?.role === 'assistant' ? (last.quickReplies ?? []) : [];
-
   const edited = path !== null && modules !== path.modules;
   const lessonCount = modules.reduce((n, m) => n + m.lessons.length, 0);
 
@@ -479,43 +449,63 @@ export default function NewPathScreen() {
   }
 
   const canSend = !!text.trim() && !sending;
+  const question = messages.findLast((m) => m.role === 'assistant');
+  // Once ready the generate button is the only suggested action.
+  const options = sending || ready ? [] : (question?.quickReplies ?? []);
+  const hint = ready ? 'Muốn đổi gì? Nhắn cho Cú…' : !options.length ? 'Trả lời Cú…' : prefs.topic ? 'Hoặc tự mô tả…' : 'Hoặc gõ chủ đề khác…';
 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
       {/* Edge-to-edge Android no longer resizes the window for the keyboard, so pad on both platforms. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <Header title="Tạo lộ trình với AI" onBack={close} onNewChat={sending ? undefined : newChat} />
-        <Brief p={prefs} />
+        <View className="h-14 flex-row items-center gap-3 px-3">
+          <IconButton name={{ ios: 'xmark', android: 'close', web: 'close' }} label="Đóng" onPress={close} />
+          <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-[17px] font-bold text-ink">
+            Tạo lộ trình với AI
+          </Text>
+          {sending ? (
+            <View className="h-11 w-11" />
+          ) : (
+            <IconButton name={{ ios: 'square.and.pencil', android: 'edit_square', web: 'edit_square' }} label="Cuộc trò chuyện mới" onPress={newChat} />
+          )}
+        </View>
         <RNScrollView
           ref={scroller}
           style={{ flex: 1 }}
-          onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 18, paddingHorizontal: 20, paddingVertical: 16 }}>
-          {messages.map((m, i) => (
-            <Message key={i} m={m} />
-          ))}
-          {sending ? <TypingBubble /> : null}
-          {needsRestart(error) ? (
-            <View className="items-start pl-10">
-              <TextButton label="Bắt đầu lại" onPress={restart} />
+          contentContainerStyle={{ gap: 20, paddingHorizontal: 20, paddingVertical: 16 }}>
+          <Notes p={prefs} />
+          <View className="flex-row items-end gap-1">
+            {/* Mirrored while asking, so the ruler points at the question. */}
+            <Mascot key={messages.length} mood={sending ? 'note' : 'teach'} size={116} flip={!sending} />
+            <View
+              accessibilityLiveRegion="polite"
+              className="mb-4 flex-1 rounded-[20px] rounded-bl-md border-2 border-line bg-surface p-3.5">
+              {sending ? (
+                <TypingDots />
+              ) : (
+                <Text className="text-[18px] leading-[25px] font-bold text-ink">{question?.content}</Text>
+              )}
+            </View>
+          </View>
+          {sending ? (
+            <View className="max-w-[82%] self-end rounded-3xl rounded-br-md bg-tint px-4 py-2.5">
+              <Text className="text-[16px] leading-6 text-on-tint">{messages.at(-1)?.content}</Text>
             </View>
           ) : null}
-        </RNScrollView>
-        {/* Once the chatbot is ready the generate button is the only suggested action. */}
-        {quick.length > 0 && !sending && !ready ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" className="grow-0" contentContainerClassName="gap-2 px-5 pb-2">
-            {quick.map((q) => (
+          <View className="gap-2.5">
+            {options.map((o) => (
               <Pressable
-                key={q}
+                key={o}
                 accessibilityRole="button"
-                onPress={() => send(q)}
-                className="min-h-11 justify-center rounded-full border border-tint px-4 active:opacity-70">
-                <Text className="text-[15px] font-semibold text-tint-ink">{q}</Text>
+                onPress={() => send(o)}
+                className="min-h-14 justify-center rounded-[18px] border-2 border-b-4 border-line bg-surface px-4 py-2.5 active:opacity-70">
+                <Text className="text-[16px] font-bold text-ink">{o}</Text>
               </Pressable>
             ))}
-          </ScrollView>
-        ) : null}
+          </View>
+          {needsRestart(error) ? <TextButton label="Bắt đầu lại" onPress={restart} /> : null}
+        </RNScrollView>
         {ready ? (
           <View className="px-5 pb-2">
             <PrimaryButton label="Tạo lộ trình" disabled={sending || checking} onPress={offer} />
@@ -529,8 +519,7 @@ export default function NewPathScreen() {
             returnKeyType="send"
             submitBehavior="submit"
             multiline
-            placeholder={missing ? 'Chủ đề và trình độ của bạn…' : 'Nhắn cho AI…'}
-
+            placeholder={hint}
             placeholderTextColor={placeholder as string}
             accessibilityLabel="Tin nhắn"
             className="max-h-32 min-h-10 flex-1 py-2 text-[16px] text-ink"

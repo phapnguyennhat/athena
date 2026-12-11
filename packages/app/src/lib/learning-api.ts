@@ -55,6 +55,7 @@ export type AttemptResult = {
   results: { selected: number; answer: number; correct: boolean; explanation: string }[];
   streak: StreakView;
 };
+export type CheckResult = Omit<AttemptResult['results'][number], 'selected'>;
 export type CompleteResult = { status: 'completed'; pathProgress: { done: number; total: number }; streak: StreakView };
 export type Me = {
   id: string;
@@ -73,6 +74,8 @@ export const generateLesson = (id: string) => authFetch<JobView>(`/lessons/${id}
 export const completeLesson = (id: string) => authFetch<CompleteResult>(`/lessons/${id}/complete`, { method: 'POST' });
 export const generateQuiz = (lessonId: string) => authFetch<JobView>(`/lessons/${lessonId}/quiz/generate`, { method: 'POST' });
 export const getQuiz = (lessonId: string) => authFetch<Quiz>(`/lessons/${lessonId}/quiz`);
+export const checkAnswer = (quizId: string, question: number, answer: number) =>
+  authFetch<CheckResult>(`/quizzes/${quizId}/check`, { method: 'POST', json: { question, answer } });
 export const submitAttempt = (quizId: string, answers: number[]) =>
   authFetch<AttemptResult>(`/quizzes/${quizId}/attempts`, { method: 'POST', json: { answers } });
 export const getMe = () => authFetch<Me>('/auth/me');

@@ -22,6 +22,11 @@
     --color-tint: #ff4d3d;
     --color-on-tint: #0e0e10;
     --color-tint-ink: #c8321f;
+    /* Right and wrong quiz answers only; always paired with a word, never colour alone. */
+    --color-good: #17703f;
+    --color-on-good: #ffffff;
+    --color-good-soft: #e5f3ea;
+    --color-bad-soft: #fde9e6;
 
     --font-display:
       Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
@@ -40,6 +45,10 @@
     --color-ink-muted: #a6a6ae;
     --color-mark-off: #55555e;
     --color-tint-ink: #ff6a5c;
+    --color-good: #5bd28a;
+    --color-on-good: #0e0e10;
+    --color-good-soft: #10281b;
+    --color-bad-soft: #2e1512;
   }
 }
 
