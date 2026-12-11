@@ -203,6 +203,13 @@ export default function LessonScreen() {
               {lesson.status !== 'completed' && lesson.path.status === 'active' ? (
                 <Text className="text-center text-[13px] text-ink-muted">Trả lời đúng hết bài kiểm tra để hoàn thành bài.</Text>
               ) : null}
+              <View className="flex-row">
+                <Button
+                  kind="secondary"
+                  label="Hỏi về bài này"
+                  onPress={() => router.push({ pathname: '/lessons/[id]/ask', params: { id, title: lesson.title } })}
+                />
+              </View>
               <View className="flex-row gap-2">
                 <Button
                   kind={lesson.status === 'completed' ? 'secondary' : 'primary'}
