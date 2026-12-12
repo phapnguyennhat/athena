@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, ScrollView as RNScrollView } from 'react-native';
 
+import { Mascot, type Mood } from '@/components/mascot';
 import { Retry } from '@/components/retry';
 import { ScreenHeader } from '@/components/screen-header';
 import { LessonBodySkeleton } from '@/components/skeleton';
@@ -14,13 +15,30 @@ import { Pressable, SafeAreaView, Text, TextInput, View, useCSSVariable } from '
 
 const STARTERS = ['Giải thích dễ hiểu hơn', 'Cho thêm ví dụ', 'Chỗ nào hay bị nhầm?'];
 
+// The owl's canvas is mostly margin, so the avatar box is smaller than the clip and lets it overflow.
+function OwlAvatar({ mood }: { mood?: Mood }) {
+  return (
+    <View className="h-10 w-9 items-center justify-center">
+      <Mascot mood={mood} size={60} />
+    </View>
+  );
+}
+
 function Bubble({ role, content }: LessonMessage) {
   const mine = role === 'user';
-  return (
-    <View className={`max-w-[85%] rounded-3xl px-4 py-2.5 ${mine ? 'self-end rounded-br-md bg-tint' : 'self-start rounded-bl-md border border-line bg-surface'}`}>
+  const bubble = (
+    <View className={`max-w-[85%] rounded-3xl px-4 py-2.5 ${mine ? 'self-end rounded-br-md bg-tint' : 'rounded-bl-md border border-line bg-surface'}`}>
       <Text selectable className={`text-[16px] leading-6 ${mine ? 'text-on-tint' : 'text-ink'}`}>
         {content}
       </Text>
+    </View>
+  );
+  return mine ? (
+    bubble
+  ) : (
+    <View className="flex-row items-end gap-2 self-start">
+      <OwlAvatar />
+      {bubble}
     </View>
   );
 }
@@ -60,7 +78,7 @@ export default function AskScreen() {
     <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
       {/* Edge-to-edge Android no longer resizes the window for the keyboard, so pad on both platforms. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScreenHeader title={title ?? 'Hỏi về bài này'} />
+        <ScreenHeader title="Cú Athena" subtitle={title ? `Đang xem: ${title}` : undefined} leading={<OwlAvatar />} />
         <RNScrollView
           ref={scroller}
           style={{ flex: 1 }}
@@ -71,7 +89,7 @@ export default function AskScreen() {
             error ? <Retry onPress={reload} /> : <LessonBodySkeleton />
           ) : messages.length === 0 ? (
             <View className="gap-2.5">
-              <Text className="text-[15px] leading-[22px] text-ink-muted">Hỏi bất cứ điều gì về bài này.</Text>
+              <Text className="text-[15px] leading-[22px] text-ink-muted">Mình là Cú Athena. Bài này chưa rõ chỗ nào, cứ hỏi mình nhé.</Text>
               {STARTERS.map((s) => (
                 <Pressable
                   key={s}
@@ -86,8 +104,11 @@ export default function AskScreen() {
             messages.map((m, i) => <Bubble key={i} {...m} />)
           )}
           {sending ? (
-            <View className="self-start rounded-3xl rounded-bl-md border border-line bg-surface px-4 py-2.5">
-              <TypingDots />
+            <View className="flex-row items-end gap-2 self-start">
+              <OwlAvatar mood="note" />
+              <View className="rounded-3xl rounded-bl-md border border-line bg-surface px-4 py-2.5">
+                <TypingDots />
+              </View>
             </View>
           ) : null}
         </RNScrollView>
