@@ -17,7 +17,7 @@ One file per mood, in this folder.
 | `idle.json` (done) | default | slow breathing, one blink | 3 s, loops |
 | `cheer.json` (done) | quiz passed, lesson completed | hop, happy eyes, wings up, confetti | up to 2 s, once |
 | `encourage.json` (done) | weak quiz score | head tilt, gentle nod, one-wing wave | up to 2 s, once |
-| `streak.json` (done) | streak extended | proud puff-up, small flame beside the owl | up to 2 s, once |
+| `streak.json` (done) | streak extended (not used since the home streak card dropped the owl) | proud puff-up, small flame beside the owl | up to 2 s, once |
 | `teach.json` (done) | onboarding; quiz and course questions (mirrored) | points a wooden ruler up-left, taps it while "talking" | 3 s, loops |
 | `cover.json` (done) | password field focused on sign-in | both wings come up over the eyes | 0.6 s, once, holds |
 | `uncover.json` (done) | leaving the password field | `cover` backwards | 0.6 s, once |
