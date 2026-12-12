@@ -1,6 +1,5 @@
 import { SymbolView } from 'expo-symbols';
 
-import { Mascot } from '@/components/mascot';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import type { Dashboard, PathSummary } from '@/lib/learning-api';
@@ -46,12 +45,9 @@ export function StreakCard({ days, week, today, studiedToday }: { days: number; 
         />
         <Text className="flex-1 text-[28px] leading-8 font-black text-ink">{days} ngày liên tiếp</Text>
       </View>
-      <View className="flex-row items-center gap-3">
-        <Text className="flex-1 text-[14px] text-ink-muted">
-          {studiedToday ? 'Hôm nay bạn đã học xong. Giữ nhịp nhé.' : 'Học một bài hôm nay để giữ chuỗi.'}
-        </Text>
-        <Mascot mood={studiedToday ? 'streak' : 'idle'} size={96} />
-      </View>
+      <Text className="mt-2 text-[14px] text-ink-muted">
+        {studiedToday ? 'Hôm nay bạn đã học xong. Giữ nhịp nhé.' : 'Học một bài hôm nay để giữ chuỗi.'}
+      </Text>
       <View className="mt-3 flex-row justify-between" accessible accessibilityLabel={`${days} ngày liên tiếp`}>
         {labels.map((d, i) => (
           <View key={d} className="items-center gap-1.5">

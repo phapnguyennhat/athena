@@ -72,6 +72,10 @@ export const deletePath = (id: string) => authFetch<void>(`/learning-paths/${id}
 export const getLesson = (id: string) => authFetch<Lesson>(`/lessons/${id}`);
 export const generateLesson = (id: string) => authFetch<JobView>(`/lessons/${id}/generate-content`, { method: 'POST' });
 export const completeLesson = (id: string) => authFetch<CompleteResult>(`/lessons/${id}/complete`, { method: 'POST' });
+export type LessonMessage = { role: 'user' | 'assistant'; content: string };
+export const getQuestions = (lessonId: string) => authFetch<LessonMessage[]>(`/lessons/${lessonId}/questions`);
+export const askQuestion = (lessonId: string, content: string) =>
+  authFetch<{ reply: string }>(`/lessons/${lessonId}/questions`, { method: 'POST', json: { content } });
 export const generateQuiz = (lessonId: string) => authFetch<JobView>(`/lessons/${lessonId}/quiz/generate`, { method: 'POST' });
 export const getQuiz = (lessonId: string) => authFetch<Quiz>(`/lessons/${lessonId}/quiz`);
 export const checkAnswer = (quizId: string, question: number, answer: number) =>

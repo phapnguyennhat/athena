@@ -4,10 +4,12 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
   validateSync,
@@ -32,6 +34,17 @@ export type LessonContent = {
   practice?: string;
 };
 export type LessonOutput = LessonContent & { keywords: string[] };
+
+export type ExplainInput = {
+  level?: Level;
+  pathTitle: string;
+  moduleTitle: string;
+  lessonTitle: string;
+  content: LessonContent;
+  /** Earlier turns, then the new question last. */
+  history: { role: 'user' | 'assistant'; content: string }[];
+};
+export type ExplainOutput = { reply: string; offTopic: boolean };
 
 export type QuizInput = {
   language: string;
@@ -146,4 +159,16 @@ export function validateQuizOutput(raw: unknown): QuizOutput {
       explanation,
     })),
   };
+}
+
+class ExplainOut {
+  @IsString() @Matches(/\S/) @MaxLength(1500) reply: string;
+  @IsBoolean() offTopic: boolean;
+}
+
+export function validateExplainOutput(raw: unknown): ExplainOutput {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new AiError('AI_INVALID_OUTPUT', false);
+  const dto = plainToInstance(ExplainOut, raw);
+  if (validateSync(dto, { whitelist: true }).length) throw new AiError('AI_INVALID_OUTPUT', false);
+  return { reply: dto.reply, offTopic: dto.offTopic };
 }

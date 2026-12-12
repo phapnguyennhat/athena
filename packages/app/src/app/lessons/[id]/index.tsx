@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { LessonBodySkeleton, LessonSkeleton } from '@/components/skeleton';
 
+import { Mascot } from '@/components/mascot';
 import { Retry } from '@/components/retry';
 import { ScreenHeader } from '@/components/screen-header';
 import { toast } from '@/components/toast';
@@ -171,7 +172,8 @@ export default function LessonScreen() {
         error ? <Retry onPress={reload} /> : <LessonSkeleton />
       ) : (
         <>
-          <ScrollView contentContainerClassName="gap-5 px-5 pt-2 pb-8">
+          <View className="flex-1">
+          <ScrollView contentContainerClassName="gap-5 px-5 pt-2 pb-28">
             <View className="gap-1">
               <Text className="text-[13px] font-semibold text-ink-muted">{lesson.moduleTitle}</Text>
               <Text accessibilityRole="header" className="text-[28px] leading-9 font-black tracking-[-0.5px] text-ink">
@@ -198,6 +200,16 @@ export default function LessonScreen() {
               </View>
             )}
           </ScrollView>
+          {lesson.content ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hỏi về bài này"
+              onPress={() => router.push({ pathname: '/lessons/[id]/ask', params: { id, title: lesson.title } })}
+              className="absolute right-3 bottom-2 active:opacity-70">
+              <Mascot mood="teach" size={96} />
+            </Pressable>
+          ) : null}
+          </View>
           {lesson.content ? (
             <View className="gap-2 border-t border-line px-5 pt-3 pb-2">
               {lesson.status !== 'completed' && lesson.path.status === 'active' ? (

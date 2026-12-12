@@ -99,6 +99,8 @@ Do not implement these unless the project owner approves a scope change:
 -   Leaderboards and competitive rankings.
 -   Paid subscriptions, payments, or in-app purchases.
 -   AI chat tutor with open-ended conversation.
+    A tutor limited to one lesson was approved 2026-12-11
+    (`docs/superpowers/specs/2026-12-11-lesson-tutor-design.md`).
 -   Live classes or video hosting.
 -   User-uploaded video hosting.
 -   Complex badges, achievements, or rewards.
