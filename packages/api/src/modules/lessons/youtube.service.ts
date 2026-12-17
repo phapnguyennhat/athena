@@ -110,3 +110,23 @@ export function parseSearch(body: unknown): YouTubeVideo[] {
   }
   return out;
 }
+
+// Common words that say nothing about the topic (Vietnamese without marks, English).
+const STOP = new Set([
+  ...'trong cua cho nao voi mot cac nhung khong duoc nay hoc bai cach gioi thieu'.split(' '),
+  ...'the and for with what how you your'.split(' '),
+]);
+const terms = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((t) => t.length >= 3 && !STOP.has(t));
+
+/** Search fills its quota with unrelated videos; keep a title only if it shares a topic word with the lesson. */
+export function isRelevant(title: string, topic: string[]): boolean {
+  const want = new Set(topic.flatMap(terms));
+  return terms(title).some((t) => want.has(t));
+}

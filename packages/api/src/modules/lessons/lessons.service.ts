@@ -11,6 +11,7 @@ import { Quiz } from './entities/quiz.entity.js';
 import { QuizAttempt } from './entities/quiz-attempt.entity.js';
 import type { LessonContent } from './lesson-output.js';
 import { StreakService, type StreakView } from './streak.service.js';
+import { isRelevant } from './youtube.service.js';
 
 export type LessonStatus = 'not_started' | 'in_progress' | 'completed';
 export type Neighbour = { id: string; title: string } | null;
@@ -143,12 +144,14 @@ export class LessonsService {
       next: ordered[i + 1] ?? null,
       content: content.content,
       contentJob: contentJob ? toJobView(contentJob) : null,
-      videos: videos.map((v) => ({
-        videoId: v.externalId,
-        title: v.title,
-        channel: v.channel,
-        thumbnailUrl: v.thumbnailUrl,
-      })),
+      videos: videos
+        .filter((v) => isRelevant(v.title, [...(content.searchKeywords ?? []), lesson.title]))
+        .map((v) => ({
+          videoId: v.externalId,
+          title: v.title,
+          channel: v.channel,
+          thumbnailUrl: v.thumbnailUrl,
+        })),
       searchQuery: content.searchKeywords?.[0] ?? `${lesson.title} ${path.title}`.slice(0, 200),
       quiz: quiz
         ? {

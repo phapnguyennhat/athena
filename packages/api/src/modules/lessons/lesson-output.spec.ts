@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AiError } from '../learning-paths/ai-output.js';
 import { validateLessonOutput, validateQuizOutput } from './lesson-output.js';
-import { parseSearch } from './youtube.service.js';
+import { isRelevant, parseSearch } from './youtube.service.js';
 import { addDays } from './streak.service.js';
 
 const lesson = (over: object = {}) => ({
@@ -96,5 +96,15 @@ describe('addDays', () => {
   it('crosses month and year boundaries', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('isRelevant', () => {
+  const topic = ['Virtual DOM va Real DOM la gi', 'Co che Reconciliation trong React', 'Thuật toán Diffing React'];
+  it('keeps videos on the lesson topic, drops filler', () => {
+    expect(isRelevant('Comparing Real DOM and Virtual DOM [React Real DOM vs Virtual DOM]', topic)).toBe(true);
+    expect(isRelevant('Thuật toán diffing trong React', topic)).toBe(true);
+    expect(isRelevant('The Secret History of Money: How Shells Became Digital Cash', topic)).toBe(false);
+    expect(isRelevant('Kindness That Brought Warmth to Life: A New Jacket – Episode120', topic)).toBe(false);
   });
 });
