@@ -28,7 +28,7 @@ services:
     environment:
       # The unique alias: `api` alone could resolve to another stack on proxy-network.
       API_URL: http://athena-api:${PORT:-8080}
-    # Reached by the VPS's shared nginx as http://athena-web:3000; see packages/web/deploy/nginx.conf.
+    # Reached by the VPS's shared nginx as http://athena-web:3000 (/opt/nginx/conf.d/athena.conf on the server).
     networks:
       default:
       proxy-network:
