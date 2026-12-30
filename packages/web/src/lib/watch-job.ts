@@ -1,4 +1,4 @@
-import { getJob, type JobStatus } from '@/lib/learning-paths-api';
+import { getJob, type JobStatus } from '@/api/learning-paths';
 
 const POLL_MS = 2500;
 

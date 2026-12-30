@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/api';
+import { ApiError } from '@/api/client';
 
 /** Vietnamese copy for API error codes (server `code` or a failed job's `errorCode`). */
 const COPY: Record<string, string> = {
