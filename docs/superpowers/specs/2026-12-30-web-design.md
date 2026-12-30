@@ -20,8 +20,8 @@ Daily study reminders.
 
 ## Deployment
 CI builds `packages/web/Dockerfile` beside the API image; a push to `main` runs both from
-`packages/api/docker-compose.prod.yml`. The nginx vhost and DNS record are set up by hand once
-(`packages/web/deploy/nginx.conf`).
+`packages/api/docker-compose.prod.yml`. Web and API share `athena.seanstudio.site`; the nginx vhost and certificate are set up by hand
+(`packages/web/deploy/nginx.conf`, `cert.sh`).
 
 ## Tasks
 Scaffold and theme · session proxy · auth · home, courses, path · community · create path by chat ·
