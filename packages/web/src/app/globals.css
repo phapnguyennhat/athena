@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-tint: var(--tint);
+  --color-tint-ink: var(--tint-ink);
+  --color-on-tint: var(--on-tint);
+  --color-mark-off: var(--mark-off);
+  --color-good: var(--good);
+  --color-on-good: var(--on-good);
+  --color-good-soft: var(--good-soft);
+  --color-bad-soft: var(--bad-soft);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Athena palette, mirrored from packages/app/src/global.css: change both together. */
+:root {
+  --canvas: #f7f7f5;
+  --surface: #ffffff;
+  --well: #f0f0ed;
+  --line: #e2e2de;
+  --ink: #0e0e10;
+  --ink-muted: #5e5e66;
+  --mark-off: #b8b8be;
+  --tint: #ff4d3d;
+  --on-tint: #0e0e10;
+  --tint-ink: #c8321f;
+  --good: #17703f;
+  --on-good: #ffffff;
+  --good-soft: #e5f3ea;
+  --bad-soft: #fde9e6;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--tint);
+  --primary-foreground: var(--on-tint);
+  --secondary: var(--well);
+  --secondary-foreground: var(--ink);
+  --muted: var(--well);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--well);
+  --accent-foreground: var(--ink);
+  --destructive: var(--tint-ink);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--tint);
+  --radius: 0.875rem;
+}
+
+.dark {
+  --canvas: #0e0e10;
+  --surface: #18181c;
+  --well: #232328;
+  --line: #2a2a30;
+  --ink: #ffffff;
+  --ink-muted: #a6a6ae;
+  --mark-off: #55555e;
+  --tint-ink: #ff6a5c;
+  --good: #5bd28a;
+  --on-good: #0e0e10;
+  --good-soft: #10281b;
+  --bad-soft: #2e1512;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

@@ -6,3 +6,4 @@
 **/*.tsbuildinfo
 .git
 packages/app
+packages/web
