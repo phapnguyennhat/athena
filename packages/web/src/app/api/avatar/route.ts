@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 
-import { cookieTokens, crossOrigin, respond } from '@/lib/server/http';
+import { cookieTokens, crossOrigin, readBody, respond } from '@/lib/server/http';
 import { forward, type Forwarded, type Tokens } from '@/lib/server/session';
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -8,11 +8,8 @@ const MAX_BYTES = 2 * 1024 * 1024;
 /** Takes the JPEG from the browser and puts it on S3 from here, so the bucket needs no CORS rule. */
 export async function POST(req: NextRequest) {
   if (crossOrigin(req)) return respond({ status: 403, body: '{"message":"Forbidden"}' });
-  if (Number(req.headers.get('content-length')) > MAX_BYTES) {
-    return respond({ status: 413, body: '{"message":"Avatar too large"}' });
-  }
-  const jpeg = await req.arrayBuffer();
-  if (jpeg.byteLength > MAX_BYTES) return respond({ status: 413, body: '{"message":"Avatar too large"}' });
+  const jpeg = await readBody(req, MAX_BYTES);
+  if (!jpeg) return respond({ status: 413, body: '{"message":"Avatar too large"}' });
 
   let { access, refreshToken } = cookieTokens(req);
   let rotated: Tokens | undefined;

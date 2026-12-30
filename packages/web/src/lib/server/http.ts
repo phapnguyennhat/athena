@@ -7,7 +7,25 @@ export function crossOrigin(req: NextRequest) {
   if (req.method === 'GET') return false;
   const origin = req.headers.get('origin');
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
-  return !origin || new URL(origin).host !== host;
+  return !origin || !URL.canParse(origin) || new URL(origin).host !== host;
+}
+
+/** The body, or null once it passes `max` bytes: a chunked request announces no length to check up front. */
+export async function readBody(req: NextRequest, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = req.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
 }
 
 export function cookieTokens(req: NextRequest) {
