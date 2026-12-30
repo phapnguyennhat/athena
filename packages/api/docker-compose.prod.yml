@@ -21,6 +21,21 @@ services:
       typesense:
         condition: service_started
 
+  web:
+    image: ${WEB_IMAGE}
+    restart: unless-stopped
+    # Deliberately no env_file: the web server must not hold the API's secrets.
+    environment:
+      # The unique alias: `api` alone could resolve to another stack on proxy-network.
+      API_URL: http://athena-api:${PORT:-8080}
+    # Reached by the VPS's shared nginx as http://athena-web:3000; see packages/web/deploy/nginx.conf.
+    networks:
+      default:
+      proxy-network:
+        aliases: [athena-web]
+    depends_on:
+      - api
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
