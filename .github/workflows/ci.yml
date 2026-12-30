@@ -49,10 +49,13 @@ jobs:
       packages: write
     outputs:
       image: ${{ steps.image.outputs.name }}
+      web-image: ${{ steps.image.outputs.web }}
     steps:
       - uses: actions/checkout@v4
       - id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-api" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-api" >> "$GITHUB_OUTPUT"
+          echo "web=ghcr.io/${GITHUB_REPOSITORY,,}-web" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       - if: github.event_name == 'push'
         uses: docker/login-action@v3
@@ -71,6 +74,16 @@ jobs:
             ${{ steps.image.outputs.name }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: packages/web/Dockerfile
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ${{ steps.image.outputs.web }}:${{ github.sha }}
+            ${{ steps.image.outputs.web }}:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
 
   deploy:
     needs: build
@@ -85,6 +98,7 @@ jobs:
     env:
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/home/ubuntu/athena' }}
       API_IMAGE: ${{ needs.build.outputs.image }}:${{ github.sha }}
+      WEB_IMAGE: ${{ needs.build.outputs.web-image }}:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -119,6 +133,7 @@ jobs:
               if [ -n "${!k}" ]; then printf "%s='%s'\n" "$k" "${!k}"; fi
             done
             echo "API_IMAGE='$API_IMAGE'"
+            echo "WEB_IMAGE='$WEB_IMAGE'"
             echo "NODE_ENV='production'"
           } > "$DEPLOY_PATH/.env"
 
@@ -126,9 +141,11 @@ jobs:
         working-directory: ${{ env.DEPLOY_PATH }}
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          docker compose pull api
+          docker compose pull api web
           docker compose up -d postgres redis rabbitmq typesense
           docker compose run --rm api npx typeorm migration:run -d dist/database/data-source.js
           docker compose up -d --remove-orphans
+          # A container that starts and then dies would otherwise pass the deploy.
+          docker compose exec -T web sh -c 'for i in $(seq 30); do wget -qO /dev/null http://127.0.0.1:3000/welcome && exit 0; sleep 2; done; exit 1'
           docker image prune -f
           docker logout ghcr.io

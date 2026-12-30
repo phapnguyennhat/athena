@@ -5,5 +5,9 @@
 **/coverage
 **/*.tsbuildinfo
 .git
-packages/app
-packages/web
+**/.next
+# The web image needs only the owl clips from the mobile app.
+packages/app/*
+!packages/app/assets
+packages/app/assets/*
+!packages/app/assets/mascot
