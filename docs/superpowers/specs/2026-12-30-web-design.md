@@ -16,7 +16,12 @@ Stack: Next.js (App Router), shadcn/ui, Tailwind, react-hook-form + zod.
 - Avatars go through `/api/avatar`, so the S3 bucket needs no CORS rule.
 
 ## Not included
-Deployment (container, nginx, domain) and daily study reminders.
+Daily study reminders.
+
+## Deployment
+CI builds `packages/web/Dockerfile` beside the API image; a push to `main` runs both from
+`packages/api/docker-compose.prod.yml`. The nginx vhost and DNS record are set up by hand once
+(`packages/web/deploy/nginx.conf`).
 
 ## Tasks
 Scaffold and theme · session proxy · auth · home, courses, path · community · create path by chat ·
